@@ -9,7 +9,7 @@ This fork keeps all iOS/iPadOS modifications organized on a dedicated Git branch
 git checkout -b ios-port
 
 # 2. Add the upstream repository remote
-git remote add upstream https://github.com
+git remote add upstream https://github.com/Fable2Recomp/Fable-Return-to-Albion.git
 ```
 
 ## Merging New Upstream Releases

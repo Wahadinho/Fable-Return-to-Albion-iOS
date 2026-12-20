@@ -6,7 +6,7 @@ WORK_DIR="${1:-$PWD/Fable-Return-to-Albion}"
 
 echo "==> 1. Cloning upstream Fable: Return to Albion..."
 if [ ! -d "$WORK_DIR/.git" ]; then
-  git clone --recursive "https://github.comFable2Recomp/Fable-Return-to-Albion.git" "$WORK_DIR"
+  git clone --recursive "https://github.com/Fable2Recomp/Fable-Return-to-Albion.git" "$WORK_DIR"
 fi
 
 cd "$WORK_DIR"

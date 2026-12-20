@@ -41,7 +41,7 @@ cmake --build out/build/ios-arm64-release --target rexruntime refii_core refii_r
 The script performs four steps:
 1. Builds all 10 native C++ iOS ARM64 runtime libraries + `rexruntime`.
 2. Compiles the C# engine with .NET 8 NativeAOT and exports the Godot iOS Xcode bundle.
-3. Copies all 11 `.dylib` payloads into `Frameworks/`, generates all `AppIcon` sizes from `fable.png`, sets `CFBundleIdentifier = https://vrkutak.com.frta`, and enables `GCSupportsGameMode = true` and `UIFileSharingEnabled = true`.
+3. Copies all 11 `.dylib` payloads into `Frameworks/`, generates all `AppIcon` sizes from `fable.png`, sets `CFBundleIdentifier = www.vrkutak.com.frta`, and enables `GCSupportsGameMode = true` and `UIFileSharingEnabled = true`.
 4. Packages the unsigned archive at `out/build/ios-xcode/Fable_Return_To_Albion_V.0.5.0.ipa`.
 
 ## 5. Installing & Copying Fable II Game Files onto iPhone / iPad

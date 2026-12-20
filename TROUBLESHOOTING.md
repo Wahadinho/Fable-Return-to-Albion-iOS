@@ -22,5 +22,5 @@
   ```
 
 ## 5. Sideloading & Bundle Identifier Notes
-- The unsigned `.ipa` ships with `CFBundleIdentifier = https://vrkutak.com.frta`.
+- The unsigned `.ipa` ships with `CFBundleIdentifier = www.vrkutak.com.frta`.
 - Free Apple ID sideloading tools (**AltStore**, **SideStore**, **Sideloadly**) automatically rewrite the bundle identifier to match your personal provisioning profile and require refreshing every 7 days.

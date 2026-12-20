@@ -4,31 +4,45 @@
 
 # Fable: Return to Albion — iOS & iPadOS Port
 
-**Native iOS & iPadOS ARM64 port of Fable: Return to Albion (`V.0.5.0`)**
+**A native iOS & iPadOS ARM64 port of Fable: Return to Albion (`V.0.5.0`)**
 
-[![Platform](https://shields.io)](#device-requirements)
-[![Release](https://shields.io)](BUILD.md)
-[![Engine](https://shields.io)](https://godotengine.org)
-[![Graphics](https://shields.io)](PORT_FIXES.md)
-[![Status](https://shields.io)](#testing-scope)
-[![Ko-fi](https://shields.io)](https://www.ko-fi.com/wahadinho)
+[![Platform](https://img.shields.io/badge/Platform-iOS%20%7C%20iPadOS%20ARM64-blue.svg)](#device-requirements)
+[![Release](https://img.shields.io/badge/Release-V.0.5.0-orange.svg)](https://github.com/Wahadinho/Fable-Return-to-Albion-iOS/releases)
+[![Engine](https://img.shields.io/badge/Engine-Godot%204.7.1%20.NET-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
+[![Graphics](https://img.shields.io/badge/Graphics-Metal%20%2B%20ASTC%204x4-lightgrey?logo=apple&logoColor=white)](PORT_FIXES.md)
+[![Recompiler](https://img.shields.io/badge/Recompiler-ReXGlue%20SDK-ff69b4)](https://github.com/rexglue/rexglue-sdk)
+[![Status](https://img.shields.io/badge/Tested-Fable%20II%20(60%20FPS)-brightgreen.svg)](#about-the-ios-port)
+[![License](https://img.shields.io/badge/License-GPL--2.0%20%2F%20MIT-green.svg)](LICENSE)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20Wahadinho-FF5E5B?logo=ko-fi&logoColor=white)](https://www.ko-fi.com/wahadinho)
 
 <p align="center">
+  <a href="#about-the-ios-port">About</a> •
+  <a href="#key-features">Key Features</a> •
   <a href="#architecture-overview">Architecture</a> •
-  <a href="#documentation--files">Documentation</a> •
-  <a href="#quick-start">Quick Start</a> •
-  <a href="BUILD.md">Build From Source</a> •
-  <a href="PORT_FIXES.md">iOS Fixes</a> •
-  <a href="TROUBLESHOOTING.md">Troubleshooting</a> •
-  <a href="UPSTREAM_SYNC.md">Upstream Sync</a>
+  <a href="#device-requirements">Requirements</a> •
+  <a href="#quick-start-players">Quick Start</a> •
+  <a href="#building-from-source-macos">Build From Source</a> •
+  <a href="#credits--acknowledgments">Credits</a> •
+  <a href="#support-the-ios-port">Support</a>
 </p>
 
 </div>
 
 ---
 
+## About the iOS Port
+
+This repository contains the standalone **iOS & iPadOS ARM64** port kit (source patches, automated build/packaging scripts, custom assets, and engineering documentation) for **[Fable: Return to Albion](https://github.com/Fable2Recomp/Fable-Return-to-Albion)** — a native static recompilation and Godot 4.7.1 (.NET) remake of Lionhead Studios' **Fable II** and **Fable III**.
+
+This is **not an emulator** and requires **zero JIT**. The Xbox 360 PowerPC game code is statically recompiled ahead-of-time into native Apple Silicon ARM64 machine code via [ReXGlue](https://github.com/rexglue/rexglue-sdk), paired with a **.NET 8 NativeAOT** engine and native **Metal** rendering.
+
+> [!IMPORTANT]
+> **Legal Disclaimer & Asset Boundary**:
+> **This repository and its `.ipa` releases contain and distribute zero game assets or proprietary code.** Players must provide their own legitimately acquired copy of Fable II (with Title Update applied) and pre-compiled game payload.
+
+> [!NOTE]
 > **Testing Scope (`V.0.5.0`)**:
-> Currently **only Fable II** has been tested and verified on iOS / iPadOS (tested on iPadOS 27.2 / Apple A16 Bionic at locked **60 FPS**). Fable III is included in the upstream multi-title codebase, but has not yet been tested on iOS or iPadOS.
+> Currently **only Fable II** has been tested and verified on iOS / iPadOS (tested on iPadOS / Apple A16 Bionic at locked **60 FPS**). Fable III is present in the upstream multi-title codebase, but has not yet been tested on iOS or iPadOS devices.
 
 ---
 
@@ -36,7 +50,7 @@
 
 ```mermaid
 flowchart LR
-    subgraph Input ["Pre-Compiled Game Payload"]
+    subgraph Input ["Player's Pre-Compiled Payload"]
         Assets["Fable II Game Assets"]
         GenLib["librefii_generated.dylib (ARM64)"]
     end
@@ -55,7 +69,7 @@ flowchart LR
 
     subgraph Output ["iOS / iPadOS Experience"]
         Metal["Metal Renderer + iOS Game Mode (60 FPS)"]
-        Glass["iOS Liquid Glass Controls & Controller"]
+        Glass["iOS Liquid Glass UI & Bluetooth Controllers"]
     end
 
     Assets --> AOT
@@ -72,36 +86,69 @@ flowchart LR
 
 ---
 
-## Documentation & Files
+## Key Features
+
+- ⚡ **Zero-JIT Native ARM64 Execution**: Ahead-of-time static recompilation (`librefii_generated.dylib`), `.NET 8 NativeAOT` launcher (`refii-launcher.framework`), and pure C++ Lua interpreter mode for full iOS W^X compliance.
+- 🎨 **Metal Rendering & iOS Game Mode**: Native Apple Metal (`Forward Mobile`) pipeline with `GCSupportsGameMode = true` for prioritized GPU/CPU scheduling and low-latency Bluetooth input.
+- 🧠 **Apple GPU Texture Compression & Jetsam Stability**: Hardware **ASTC 4x4** + **EAC RG11** transcoding with top-mip reduction and a **256 MB LRU texture budget** backed by flash disk caching (`runtime/cache`), keeping total app memory around **2.34–2.50 GB** in dense hubs like Bowerstone Slums.
+- 🔊 **Native Spatial Audio**: `librefii_hostbridge.dylib` integrated as an `ios.arm64` Godot `GDExtension` (`RefiiGuestAudioEffect`), routing the guest's 48 kHz mixer directly to CoreAudio.
+- ✨ **iOS Liquid Glass Touch Controls & Layout Editor**: Custom smoked-glass controls with warm Fable II gold accents, crisp Fable II typography on `A / B / X / Y`, automatic iPad/iPhone aspect scaling, customizable **D-Pad** positioning/resizing, and resizable floating **Left Analog Stick** — alongside full Xbox, DualSense, and MFi Bluetooth controller support.
+- 🔄 **Upstream-Friendly Patch Architecture**: Kept clean and modular so new upstream commits from `Fable2Recomp/Fable-Return-to-Albion` can be tracked and merged smoothly.
+
+---
+
+## Documentation & Repository Contents
 
 | File / Folder | Description |
 | :--- | :--- |
-| [`BUILD.md`](BUILD.md) | Complete macOS build guide (`cmake` + `.NET 8 NativeAOT` + `Godot 4.7.1` -> `Fable_Return_To_Albion_V.0.5.0.ipa`) |
-| [`PORT_FIXES.md`](PORT_FIXES.md) | Detailed breakdown of all iOS/iPadOS fixes (W^X Zero-JIT, Metal ASTC 4x4, 256 MB LRU flash offload, audio, Liquid Glass UI) |
+| [`BUILD.md`](BUILD.md) | Complete macOS build guide (`cmake` + `.NET 8 NativeAOT` + `Godot 4.7.1` → `Fable_Return_To_Albion_V.0.5.0.ipa`) |
+| [`PORT_FIXES.md`](PORT_FIXES.md) | Detailed engineering log of every iOS/iPadOS fix (Zero-JIT, Metal ASTC 4x4, 256 MB LRU offload, CoreAudio, Liquid Glass UI) |
 | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | Solutions for Jetsam RAM limits, iOS Game Mode, sideloading, audio bridge, and Xcode signing messages |
-| [`UPSTREAM_SYNC.md`](UPSTREAM_SYNC.md) | Git workflow for tracking and merging updates from `Fable2Recomp/Fable-Return-to-Albion` |
-| [`LICENSE`](LICENSE) | Licensing terms (MIT / GPL-2.0-or-later) |
-| `scripts/build-ios-ipa.sh` | Automated script that builds and packages `Fable_Return_To_Albion_V.0.5.0.ipa` |
+| [`UPSTREAM_SYNC.md`](UPSTREAM_SYNC.md) | Workflow for tracking and merging updates from `Fable2Recomp/Fable-Return-to-Albion` |
+| [`LICENSE`](LICENSE) | Licensing terms (GPL-2.0 / MIT) |
+| `scripts/setup-and-build.sh` | One-command script that clones upstream, applies all iOS patches, and builds the `.ipa` |
+| `scripts/build-ios-ipa.sh` | Packaging script for rebuilding `Fable_Return_To_Albion_V.0.5.0.ipa` inside an existing workspace |
 | `patches/` | Reproducible `git diff` patches for the main repository and `rexglue-net` |
-| `assets/fable.png` | Custom iOS/iPadOS app icon (`1024x1024`) |
+| `assets/fable.png` | Custom iOS / iPadOS app icon (`1024x1024`) |
 
 ---
 
 ## Device Requirements
 
-- **OS**: iOS 16.0+ or iPadOS 16.0+ (with iOS Game Mode support).
-- **Chipset**: Apple A14 Bionic / M1 or newer recommended (at least 4 GB RAM; 6 GB+ recommended).
-- **Free Storage**: At least **12–15 GB** free space (extracted Fable II files, ASTC flash cache, and iOS virtual memory).
+| Component | Requirement |
+| :--- | :--- |
+| **Operating System** | iOS 16.0+ or iPadOS 16.0+ (iOS Game Mode supported) |
+| **Chipset** | Apple A14 Bionic / M1 or newer recommended (tested on Apple A16 Bionic at 60 FPS) |
+| **Memory (RAM)** | 4 GB minimum; **6 GB+ recommended** for dense areas |
+| **Free Storage** | At least **12–15 GB** free space (extracted Fable II files, ASTC flash cache, and iOS virtual memory) |
 
 ---
 
-## Quick Start
+## Quick Start (Players)
 
-1. Build `Fable_Return_To_Albion_V.0.5.0.ipa` using `./scripts/build-ios-ipa.sh` (see [`BUILD.md`](BUILD.md)) or download it from Releases.
-2. Sideload the `.ipa` onto your iPhone or iPad with **AltStore**, **SideStore**, **Sideloadly**, or **Xcode**.
-3. Launch **Fable: Return to Albion** once to create its `Documents/` folder, then close it.
-4. Copy your extracted **Fable II** assets (`Fable2/game/...`) and pre-compiled ARM64 payload (`Fable2/generated/librefii_generated.dylib`) into `On My iPad / On My iPhone -> Fable: Return to Albion`.
-5. Launch **Fable: Return to Albion**, select **Fable II**, and play with the **iOS Liquid Glass** touch controls or a Bluetooth controller.
+1. Download `Fable_Return_To_Albion_V.0.5.0.ipa` from [Releases](https://github.com/Wahadinho/Fable-Return-to-Albion-iOS/releases) (or build it locally via `./scripts/setup-and-build.sh`).
+2. Sign and sideload the `.ipa` onto your iPhone or iPad using **AltStore**, **SideStore**, **Sideloadly**, **Feather**, **TrollStore**, or **Xcode**.
+3. Launch **Fable: Return to Albion** once so it creates its sandbox container, then close it.
+4. Copy your extracted **Fable II** files (with Title Update applied) into `On My iPad / On My iPhone → Fable: Return to Albion` via the **Files** app or Finder File Sharing:
+   - `Fable2/game/...` (extracted game assets)
+   - `Fable2/generated/librefii_generated.dylib` (pre-compiled ARM64 game code payload)
+5. Launch **Fable: Return to Albion**, select **Fable II**, and play with the **iOS Liquid Glass** touch controls or a paired Bluetooth controller.
+
+---
+
+## Building From Source (macOS)
+
+On an Apple Silicon Mac with Xcode (iOS SDK), CMake, Ninja, `.NET 8` (`ios` workload), Rust, and Godot 4.7.1 (.NET) installed:
+
+```bash
+git clone https://github.com/Wahadinho/Fable-Return-to-Albion-iOS.git
+cd Fable-Return-to-Albion-iOS
+./scripts/setup-and-build.sh
+```
+
+The script automatically clones upstream `Fable2Recomp/Fable-Return-to-Albion`, applies `patches/ios-main-repo.patch` and `patches/ios-rexglue-net.patch`, copies `assets/fable.png`, compiles all native ARM64 libraries, and outputs `Fable_Return_To_Albion_V.0.5.0.ipa`.
+
+For manual steps and prerequisites, see [`BUILD.md`](BUILD.md). For keeping up with upstream releases, see [`UPSTREAM_SYNC.md`](UPSTREAM_SYNC.md).
 
 ---
 
@@ -111,13 +158,13 @@ A massive thank you to the entire **Fable: Return to Albion (`Fable2Recomp`)** t
 
 From reverse-engineering the original Xbox 360 PowerPC binaries and building the static recompilation pipeline, to recreating Albion's lighting, audio, physics, and UI from the ground up inside Godot 4.7.1 — **they have done a truly fantastic job, and this iOS & iPadOS port would simply not exist without their dedication and foundation**.
 
-- **Original Upstream Repository**: [https://github.comFable2Recomp/Fable-Return-to-Albion](https://github.comFable2Recomp/Fable-Return-to-Albion)
-- **ReXGlue Recompiler SDK**: [https://github.comrexglue/rexglue-sdk](https://github.comrexglue/rexglue-sdk)
+- **Original Upstream Repository**: [https://github.com/Fable2Recomp/Fable-Return-to-Albion](https://github.com/Fable2Recomp/Fable-Return-to-Albion)
+- **ReXGlue Recompiler SDK**: [https://github.com/rexglue/rexglue-sdk](https://github.com/rexglue/rexglue-sdk)
 
 ---
 
 ## Support the iOS Port
 
-If you enjoy playing **Fable: Return to Albion** on iPhone or iPad and want to support faster recompiling, testing, and future iOS ports:
+If you enjoy playing **Fable: Return to Albion** on iPhone or iPad and want to support ongoing updates, testing, and future iOS ports:
 
-[![Support Wahad on Ko-fi](https://shields.io)](https://www.ko-fi.com/wahadinho)
+[![Support Wahadinho on Ko-fi](https://img.shields.io/badge/Support%20Wahadinho%20on-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://www.ko-fi.com/wahadinho)
