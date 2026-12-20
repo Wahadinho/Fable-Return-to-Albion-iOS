@@ -8,7 +8,7 @@ NCPU="$(sysctl -n hw.ncpu)"
 BUILD_DIR="out/build/ios-arm64-release"
 XCODE_DIR="out/build/ios-xcode"
 APP_PATH="$XCODE_DIR/DerivedData/Build/Products/Release-iphoneos/FableReturnToAlbion.app"
-IPA_NAME="Fable_Return_To_Albion_V.0.5.0.ipa"
+IPA_NAME="Fable_Return_To_Albion_V.0.6.0.ipa"
 IPA_PATH="$XCODE_DIR/$IPA_NAME"
 BUNDLE_ID="www.vrkutak.com.frta"
 ICON_SRC="$ROOT_DIR/fable.png"
@@ -55,6 +55,7 @@ fi
 
 plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$APP_PATH/Info.plist"
 plutil -replace GCSupportsGameMode -bool true "$APP_PATH/Info.plist"
+plutil -replace NSLocalNetworkUsageDescription -string "Used for RexNet peer-to-peer co-op multiplayer." "$APP_PATH/Info.plist"
 plutil -replace UIFileSharingEnabled -bool true "$APP_PATH/Info.plist"
 plutil -replace LSSupportsOpeningDocumentsInPlace -bool true "$APP_PATH/Info.plist"
 
