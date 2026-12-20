@@ -1,0 +1,538 @@
+diff --git a/Fable2/src/vfs/src/core/internal_state_guest.cpp b/Fable2/src/vfs/src/core/internal_state_guest.cpp
+index a7891e6a9..14ecee2df 100644
+--- a/Fable2/src/vfs/src/core/internal_state_guest.cpp
++++ b/Fable2/src/vfs/src/core/internal_state_guest.cpp
+@@ -11,9 +11,24 @@
+ #include <unistd.h>
+ #if defined(__APPLE__)
+ #include <mach/mach.h>
++#include <TargetConditionals.h>
++#if TARGET_OS_IPHONE
++#include <mach/vm_map.h>
++static inline kern_return_t mach_vm_read_overwrite(vm_map_t target_task, mach_vm_address_t address,
++                                                   mach_vm_size_t size, mach_vm_address_t data,
++                                                   mach_vm_size_t* outsize) {
++  vm_size_t tmp_out = 0;
++  kern_return_t kr = vm_read_overwrite(target_task, static_cast<vm_address_t>(address),
++                                       static_cast<vm_size_t>(size), static_cast<vm_address_t>(data),
++                                       &tmp_out);
++  if (outsize) *outsize = tmp_out;
++  return kr;
++}
++#else
+ #include <mach/mach_vm.h>
+ #endif
+ #endif
++#endif
+ #include <array>
+ #include <cstddef>
+ #include <cstring>
+diff --git a/Godot/export_presets.cfg b/Godot/export_presets.cfg
+index 7c293fcd0..804ae9449 100644
+--- a/Godot/export_presets.cfg
++++ b/Godot/export_presets.cfg
+@@ -357,3 +357,49 @@ notarization/notarization=0
+ dotnet/include_scripts_content=true
+ dotnet/include_debug_symbols=true
+ dotnet/embed_build_outputs=false
++
++[preset.6]
++
++name="iOS"
++platform="iOS"
++runnable=true
++dedicated_server=false
++custom_features=""
++export_filter="all_resources"
++include_filter=""
++exclude_filter="assets/save/*,assets/save/**,assets/game/*,assets/game/**,assets/gui/*,assets/gui/**,tests/*,tests/**,android/*,android/**,build/*,build/**,levels/*,debug/*,docs/*,tools/*,*.tmp,refii.toml,android-runtime.json"
++export_path="../out/build/ios-xcode/FableReturnToAlbion.xcodeproj"
++encrypt_pck=false
++encrypt_directory=false
++script_export_mode=2
++
++[preset.6.options]
++
++custom_template/debug=""
++custom_template/release=""
++architectures/arm64=true
++application/app_store_team_id="0000000000"
++application/bundle_identifier="org.refii.ios"
++application/signature=""
++application/short_version="1.0"
++application/version="1.0"
++application/copyright=""
++application/targeted_device_family=2
++application/min_ios_version="16.0"
++capabilities/access_wifi=true
++capabilities/push_notifications=false
++capabilities/performance_gaming_tier=true
++user_data_backup/allow=false
++icons/icon_120x120="res://assets/launcher/fable.png"
++icons/icon_152x152="res://assets/launcher/fable.png"
++icons/icon_167x167="res://assets/launcher/fable.png"
++icons/icon_180x180="res://assets/launcher/fable.png"
++icons/icon_1024x1024="res://assets/launcher/fable.png"
++landscape_launch_screens/iphone_2436x1125="res://assets/launcher/fable.png"
++landscape_launch_screens/ipad_2048x1536="res://assets/launcher/fable.png"
++storyboard/use_launch_screen_storyboard=true
++storyboard/launch_screen_image_mode=0
++shader_baker/enabled=false
++dotnet/include_scripts_content=false
++dotnet/include_debug_symbols=true
++dotnet/embed_build_outputs=true
+diff --git a/Godot/project.godot b/Godot/project.godot
+index c965e4645..89f6e0cfd 100644
+--- a/Godot/project.godot
++++ b/Godot/project.godot
+@@ -18,6 +18,7 @@ config/name="Fable: Return to Albion"
+ config/description="Unified launcher and engine for Fable: Return to Albion (Fable 2 & Fable 3)."
+ run/main_scene="res://main.tscn"
+ run/main_scene.android="res://src/android/AndroidGame.tscn"
++run/main_scene.ios="res://src/ios/iOSGame.tscn"
+ config/use_custom_user_dir=true
+ config/custom_user_dir_name="Fable Return to Albion"
+ config/project_settings_override="user://renderer.cfg"
+@@ -43,6 +44,7 @@ file_logging/max_log_files=10
+ [display]
+ 
+ window/handheld/orientation.android=4
++window/handheld/orientation.ios=4
+ window/size/viewport_width=1440
+ window/size/viewport_height=840
+ window/size/viewport_width.android=1560
+@@ -72,6 +74,8 @@ banks/game_data_root="res://../out/build/linux-amd64-debug/bin/assets/game/data"
+ 
+ textures/vram_compression/import_etc2_astc=true
+ renderer/rendering_method.android="forward_plus"
++renderer/rendering_method.ios="mobile"
++rendering_device/driver.ios="metal"
+ rendering_device/driver.android="vulkan"
+ rendering_device/staging_buffer/block_size_kb=1024
+ rendering_device/pipeline_cache/save_chunk_size_mb.android=0.25
+diff --git a/Godot/refii-launcher.csproj b/Godot/refii-launcher.csproj
+index 22d76db42..d01a2a622 100644
+--- a/Godot/refii-launcher.csproj
++++ b/Godot/refii-launcher.csproj
+@@ -42,6 +42,9 @@
+ 
+   <!-- The Android export's NativeAOT build (opt-in): src/android/Android.targets. -->
+   <Import Project="src/android/Android.targets" />
++  <PropertyGroup Condition="'$(GodotTargetPlatform)' == 'ios'">
++    <InvariantGlobalization>true</InvariantGlobalization>
++  </PropertyGroup>
+ 
+   <ItemGroup>
+     <Compile Remove="tests\**" />
+diff --git a/Godot/src/Engine/audio/Engine_AudioOutput.cs b/Godot/src/Engine/audio/Engine_AudioOutput.cs
+index eb3badacd..f48dfb790 100644
+--- a/Godot/src/Engine/audio/Engine_AudioOutput.cs
++++ b/Godot/src/Engine/audio/Engine_AudioOutput.cs
+@@ -1,4 +1,5 @@
+ using System;
++using System.Runtime.InteropServices;
+ using Godot;
+ using Refii.Core;
+ using Refii.Host;
+@@ -79,8 +80,13 @@ public partial class Engine_AudioOutput : Node
+ 		// The bridge is loaded by the first P/Invoke, which the owner has already made for the
+ 		// frame geometry. Godot must open THAT file: a different copy is a second module with
+ 		// its own, empty ring.
++		Engine_NativeLibraries.Install();
++		NativeLibrary.TryLoad(BridgeLibrary, typeof(Engine_NativeLibraries).Assembly, null, out _);
+ 		string? library = Engine_NativeLibraries.LoadedPath(BridgeLibrary)
+-			?? (Refii.Core.Engine_Platform.IsAndroid ? AndroidBridgePath() : null);  // Engine_AudioOutput.Android.cs
++			?? (Refii.Core.Engine_Platform.IsAndroid ? AndroidBridgePath()
++				: (OperatingSystem.IsIOS() || Refii.Core.Engine_Platform.IsMobileOs)
++					? System.IO.Path.Combine(AppContext.BaseDirectory, "Frameworks", "librefii_hostbridge.dylib")
++					: null);
+ 		if (library is null)
+ 		{
+ 			GD.PushError("[audio] the host bridge is not loaded, so the guest's output cannot be installed");
+@@ -192,6 +198,7 @@ public partial class Engine_AudioOutput : Node
+ 		string os = OperatingSystem.IsWindows() ? "windows"
+ 			: OperatingSystem.IsMacOS() ? "macos"
+ 			: Refii.Core.Engine_Platform.IsAndroid ? "android"
++			: (OperatingSystem.IsIOS() || Refii.Core.Engine_Platform.IsMobileOs) ? "ios"
+ 			: "linux";
+ 		string manifest =
+ 			"[configuration]\n" +
+diff --git a/Godot/src/Engine/core/Engine_AppRoot.cs b/Godot/src/Engine/core/Engine_AppRoot.cs
+index 107ad6018..5930764dd 100644
+--- a/Godot/src/Engine/core/Engine_AppRoot.cs
++++ b/Godot/src/Engine/core/Engine_AppRoot.cs
+@@ -182,7 +182,7 @@ public static partial class Engine_AppRoot
+ 		}
+ 
+ 		// Android: the app-private user-data directory (Engine_AppRoot.Android.cs).
+-		if (!IsTestHost && Engine_Platform.IsAndroid)
++		if (!IsTestHost && (Engine_Platform.IsAndroid || OperatingSystem.IsIOS()))
+ 		{
+ 			return ResolveAndroid();
+ 		}
+diff --git a/Godot/src/Engine/core/Engine_MemoryTier.cs b/Godot/src/Engine/core/Engine_MemoryTier.cs
+index 5b63b48f7..15f9eeb86 100644
+--- a/Godot/src/Engine/core/Engine_MemoryTier.cs
++++ b/Godot/src/Engine/core/Engine_MemoryTier.cs
+@@ -83,7 +83,7 @@ public static class Engine_MemoryTier
+     public const int LowRamHeroSourceMegabytes = 32;
+ 
+     private static readonly Lazy<MemoryTier> _hardwareTier = new(() =>
+-        ClassifyTotalMemoryBytes(ReadTotalMemoryBytes(), Engine_Platform.IsAndroid));
++        ClassifyTotalMemoryBytes(ReadTotalMemoryBytes(), Engine_Platform.IsAndroid || OperatingSystem.IsIOS()));
+     private static readonly Lazy<bool> _isLowRam = new(ReadLowRamMode);
+ 
+     private static long _loadBaseline = -1;
+@@ -135,7 +135,7 @@ public static class Engine_MemoryTier
+     {
+         if (totalBytes <= 0)
+         {
+-            return MemoryTier.High;
++            return OperatingSystem.IsIOS() ? MemoryTier.Low : MemoryTier.High;
+         }
+ 
+         long lowThreshold = unifiedMemoryPlatform ? AndroidLowRamThresholdBytes : LowRamThresholdBytes;
+diff --git a/Godot/src/Engine/core/Engine_NativeLibraries.cs b/Godot/src/Engine/core/Engine_NativeLibraries.cs
+index 1769c8a93..1b2252e59 100644
+--- a/Godot/src/Engine/core/Engine_NativeLibraries.cs
++++ b/Godot/src/Engine/core/Engine_NativeLibraries.cs
+@@ -137,7 +137,7 @@ public static partial class Engine_NativeLibraries
+ 	/// <summary>Platform file name for one of our libraries.</summary>
+ 	public static string FileNameFor(string library) =>
+ 		OperatingSystem.IsWindows() ? $"{library}.dll"
+-		: OperatingSystem.IsMacOS() ? $"lib{library}.dylib"
++		: (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS()) ? $"lib{library}.dylib"
+ 		: $"lib{library}.so";
+ 
+ 	private static IEnumerable<string> FileNamesFor(string library)
+@@ -149,7 +149,7 @@ public static partial class Engine_NativeLibraries
+ 			yield break;
+ 		}
+ 
+-		if (OperatingSystem.IsMacOS())
++		if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+ 		{
+ 			yield return $"lib{library}.dylib";
+ 			yield return $"{library}.dylib";
+@@ -230,6 +230,17 @@ public static partial class Engine_NativeLibraries
+ 
+ 	private static void PublishSearchPaths()
+ 	{
++		if (OperatingSystem.IsIOS())
++		{
++			try
++			{
++				string baseDir = AppContext.BaseDirectory;
++				if (!string.IsNullOrEmpty(baseDir))
++					AddSearchPath(System.IO.Path.Combine(baseDir, "Frameworks"));
++			}
++			catch { }
++		}
++
+ 		// Every build output under out/build. No config is hardcoded — they vary by
+ 		// platform and by debug/netplay — and the libraries land in different
+ 		// subdirectories per target, so all three are tried.
+@@ -258,6 +269,16 @@ public static partial class Engine_NativeLibraries
+ 			// The app root's bin/ first — the one location that is the same in a dev tree
+ 			// and an export, and the only one an installed player has.
+ 			AddSearchPath(Engine_AppRoot.BinDirectory);
++			if (OperatingSystem.IsIOS())
++			{
++				try
++				{
++					string? exeDir = System.IO.Path.GetDirectoryName(Godot.OS.GetExecutablePath());
++					if (!string.IsNullOrEmpty(exeDir))
++						AddSearchPath(System.IO.Path.Combine(exeDir, "Frameworks"));
++				}
++				catch { }
++			}
+ 			if (OperatingSystem.IsWindows())
+ 			{
+ 				try
+diff --git a/Godot/src/Engine/tex/Engine_TexLibrary.cs b/Godot/src/Engine/tex/Engine_TexLibrary.cs
+index dac7c56b6..d0080eee6 100644
+--- a/Godot/src/Engine/tex/Engine_TexLibrary.cs
++++ b/Godot/src/Engine/tex/Engine_TexLibrary.cs
+@@ -687,8 +687,9 @@ public static class Engine_TexLibrary
+ 	/// <paramref name="maxBytes"/> on a least-recently-used basis so repeated hub swaps on
+ 	/// desktop keep hot shared assets resident without unbounded VRAM growth.
+ 	/// </summary>
+-	public static void TrimToBudget(long maxBytes = 768L * 1024L * 1024L)
++	public static void TrimToBudget(long maxBytes = -1)
+ 	{
++		if (maxBytes < 0) maxBytes = OperatingSystem.IsIOS() ? 128L * 1024L * 1024L : 768L * 1024L * 1024L;
+ 		if (maxBytes <= 0)
+ 		{
+ 			Clear();
+@@ -755,6 +756,10 @@ public static class Engine_TexLibrary
+ 							{
+ 								CpuImages.Remove(tex);
+ 								LibraryEntries.Remove(tex);
++								if (OperatingSystem.IsIOS() && GodotObject.IsInstanceValid(tex))
++								{
++									tex.Dispose();
++								}
+ 							}
+ 						}
+ 					}
+@@ -768,6 +773,10 @@ public static class Engine_TexLibrary
+ 							{
+ 								freedIds.Add(removedOrm.TracedRidId);
+ 							}
++							if (OperatingSystem.IsIOS() && removedOrm.Texture is { } ormTex && GodotObject.IsInstanceValid(ormTex))
++							{
++								ormTex.Dispose();
++							}
+ 						}
+ 					}
+ 				}
+@@ -2355,6 +2364,7 @@ public static class Engine_TexLibrary
+ 	/// <summary>Associates a CPU <see cref="Image"/> with <paramref name="texture"/> so <see cref="ComposedOrm"/> never reads it back from the GPU.</summary>
+ 	public static void RegisterCpuImage(Texture2D? texture, Image? image)
+ 	{
++		if (OperatingSystem.IsIOS()) return;
+ 		if (texture is not null && image is not null && !image.IsEmpty())
+ 		{
+ 			CpuImages.AddOrUpdate(texture, image);
+diff --git a/Godot/src/Engine/tex/Engine_TexSettings.cs b/Godot/src/Engine/tex/Engine_TexSettings.cs
+index d352e5b39..3309165b0 100644
+--- a/Godot/src/Engine/tex/Engine_TexSettings.cs
++++ b/Godot/src/Engine/tex/Engine_TexSettings.cs
+@@ -82,6 +82,7 @@ public static class Engine_TexSettings
+ 			Load();
+ 			lock (Gate)
+ 			{
++				if (OperatingSystem.IsIOS()) return false;
+ 				return _upscaleEnabled && _upscaleWhen != "off";
+ 			}
+ 		}
+@@ -151,6 +152,7 @@ public static class Engine_TexSettings
+ 			Load();
+ 			lock (Gate)
+ 			{
++				if (OperatingSystem.IsIOS()) return 256;
+ 				return _budgetMegabytes;
+ 			}
+ 		}
+@@ -558,6 +560,14 @@ public static class Engine_TexSettings
+ 			// does not scale past about four, so the extra workers buy nothing and cost most of a
+ 			// gigabyte. The two commonest core counts in the survey (8 and 6) land on four and
+ 			// three either way, so the cap only affects machines where it is free.
++			if (OperatingSystem.IsIOS())
++			{
++				_upscaleEnabled = false;
++				_workersAuto = 1;
++				_workers = 1;
++				_budgetAuto = 256;
++				_budgetMegabytes = Math.Min(_budgetMegabytes > 0 ? _budgetMegabytes : 256, 256);
++			}
+ 			_workers = Math.Clamp(_workers, 1, 4);
+ 			_budgetMegabytes = Math.Max(64, _budgetMegabytes);
+ 			_ormAoStrength = Math.Clamp(_ormAoStrength, 0.0f, 4.0f);
+diff --git a/Godot/src/Engine/tex/Engine_TexturePrepare.cs b/Godot/src/Engine/tex/Engine_TexturePrepare.cs
+index 2c78d4d1c..153128d27 100644
+--- a/Godot/src/Engine/tex/Engine_TexturePrepare.cs
++++ b/Godot/src/Engine/tex/Engine_TexturePrepare.cs
+@@ -31,6 +31,7 @@ public sealed record Engine_TextureFormatPolicy(bool Enabled, bool Bc1, bool Bc2
+ 
+     /// <summary>The same for colour maps, which show the difference sooner than normal maps do.</summary>
+     public const int ReducedColorMapMinimumEdge = 512;
++    public static int EffectiveColorMapMinimumEdge => OperatingSystem.IsIOS() ? 256 : ReducedColorMapMinimumEdge;
+ 
+     /// <summary>True when at least one game texture format lacks native GPU support and requires CPU preparation.</summary>
+     public bool RequiresPreparation => Enabled && (!Bc1 || !Bc2 || !Bc3 || !Bc4 || !Bc5 || !Rgb8);
+@@ -49,8 +50,8 @@ public sealed record Engine_TextureFormatPolicy(bool Enabled, bool Bc1, bool Bc2
+         Enabled && ReduceNormalMaps && mipmaps && Math.Min(width, height) >= source switch
+         {
+             Image.Format.RgtcRg when !Bc5 => ReducedNormalMapMinimumEdge,
+-            Image.Format.Dxt1 when !Bc1 && world => ReducedColorMapMinimumEdge,
+-            Image.Format.Dxt5 when !Bc3 && world => ReducedColorMapMinimumEdge,
++            Image.Format.Dxt1 when !Bc1 && world => EffectiveColorMapMinimumEdge,
++            Image.Format.Dxt5 when !Bc3 && world => EffectiveColorMapMinimumEdge,
+             _ => int.MaxValue,
+         };
+ 
+@@ -143,6 +144,14 @@ public static class Engine_TexturePrepare
+         RenderingDevice? device = RenderingServer.CreateLocalRenderingDevice();
+         if (device is null)
+         {
++            if (OperatingSystem.IsIOS())
++            {
++                Volatile.Write(ref _policy, new Engine_TextureFormatPolicy(
++                    Enabled: true, Bc1: false, Bc2: false, Bc3: false, Bc4: false, Bc5: false, Rgb8: false,
++                    Astc4x4: true, TranscodeAstc: true, ReduceNormalMaps: true, EacNormals: true));
++                GD.Print("[tex] iOS Metal ASTC4x4 + EAC + top-mip reduction policy enabled");
++                return;
++            }
+             GD.PushWarning("[tex] could not create local RenderingDevice for format probe; assuming native texture formats");
+             return;
+         }
+@@ -153,7 +162,7 @@ public static class Engine_TexturePrepare
+         {
+             var settings = Engine_RefiiConfig.Read(out _);
+             transcode = Engine_RefiiConfig.Bool(settings, "android_astc_textures", true);
+-            eacNormals = Engine_RefiiConfig.Bool(settings, "android_eac_normals", false);
++            eacNormals = Engine_RefiiConfig.Bool(settings, "android_eac_normals", OperatingSystem.IsIOS());
+             reduceNormalMaps = Engine_MemoryTier.IsLowRam;
+         }
+         catch (Exception) { }
+diff --git a/Godot/src/Engine/tex/Engine_TextureUpload.cs b/Godot/src/Engine/tex/Engine_TextureUpload.cs
+index d51b51eed..cb6cd4f06 100644
+--- a/Godot/src/Engine/tex/Engine_TextureUpload.cs
++++ b/Godot/src/Engine/tex/Engine_TextureUpload.cs
+@@ -599,7 +599,7 @@ public static class Engine_TextureUpload
+                     FreePoolImages[pKey] = stack;
+                 }
+ 
+-                if (stack.Count < MaxPooledImagesPerLayout)
++                if (!System.OperatingSystem.IsIOS() && stack.Count < MaxPooledImagesPerLayout)
+                 {
+                     stack.Push(pImg);
+                 }
+diff --git a/generated/rexglue.cmake b/generated/rexglue.cmake
+index ed3f16c21..a7a6e323a 100644
+--- a/generated/rexglue.cmake
++++ b/generated/rexglue.cmake
+@@ -116,7 +116,7 @@ endmacro()
+ # names it.
+ # An Android build given no host generator (tools/android/build-native.py without
+ # --host-codegen) has no rexglue target: it builds only the libraries, never the module.
+-if(TARGET rex::rexglue)
++if(TARGET rex::rexglue AND NOT IOS)
+     add_custom_command(
+         OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/generated/codegen.build.stamp"
+                ${REXGLUE_ENTRYPOINT_GENERATED_SOURCES}
+diff --git a/rexglue-net/rexglue-sdk b/rexglue-net/rexglue-sdk
+--- a/rexglue-net/rexglue-sdk
++++ b/rexglue-net/rexglue-sdk
+@@ -1 +1 @@
+-Subproject commit 37599161056b1ac50542337a6ab84ede9f5d335e
++Subproject commit 37599161056b1ac50542337a6ab84ede9f5d335e-dirty
+diff --git a/rexglue-net/shadow/rexglue-sdk/src/core/memory_posix.cpp b/rexglue-net/shadow/rexglue-sdk/src/core/memory_posix.cpp
+index d587a748a..86eec4a05 100644
+--- a/rexglue-net/shadow/rexglue-sdk/src/core/memory_posix.cpp
++++ b/rexglue-net/shadow/rexglue-sdk/src/core/memory_posix.cpp
+@@ -23,8 +23,13 @@
+ #include <fcntl.h>
+ 
+ #if REX_PLATFORM_MAC
++#include <TargetConditionals.h>
+ #include <mach/mach.h>
++#if TARGET_OS_IPHONE
++#include <mach/vm_map.h>
++#else
+ #include <mach/mach_vm.h>
++#endif
+ #include <mach/vm_region.h>
+ #endif  // REX_PLATFORM_MAC
+ 
+@@ -498,6 +503,26 @@ bool Protect(void* base_address, size_t length, PageAccess access, PageAccess* o
+ 
+ bool QueryProtect(void* base_address, size_t& length, PageAccess& access_out) {
+ #if REX_PLATFORM_MAC
++#if TARGET_OS_IPHONE
++  vm_address_t address = reinterpret_cast<vm_address_t>(base_address);
++  vm_size_t region_size = 0;
++  vm_region_basic_info_data_64_t info;
++  mach_msg_type_number_t info_count = VM_REGION_BASIC_INFO_COUNT_64;
++  mach_port_t object_name;
++
++  kern_return_t kr =
++      vm_region_64(mach_task_self(), &address, &region_size, VM_REGION_BASIC_INFO_64,
++                   reinterpret_cast<vm_region_info_t>(&info), &info_count, &object_name);
++  if (kr != KERN_SUCCESS) {
++    return false;
++  }
++  if (address > reinterpret_cast<vm_address_t>(base_address)) {
++    return false;
++  }
++
++  length = static_cast<size_t>((address + region_size) -
++                               reinterpret_cast<vm_address_t>(base_address));
++#else
+   mach_vm_address_t address = reinterpret_cast<mach_vm_address_t>(base_address);
+   mach_vm_size_t region_size = 0;
+   vm_region_basic_info_data_64_t info;
+@@ -516,6 +541,7 @@ bool QueryProtect(void* base_address, size_t& length, PageAccess& access_out) {
+ 
+   length = static_cast<size_t>((address + region_size) -
+                                reinterpret_cast<mach_vm_address_t>(base_address));
++#endif
+ 
+   if ((info.protection & (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)) ==
+       (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)) {
+@@ -609,6 +635,24 @@ FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, siz
+       assert_always();
+       return kFileMappingHandleInvalid;
+   }
++#if defined(__APPLE__) && TARGET_OS_IPHONE
++  const char* tmpdir = std::getenv("TMPDIR");
++  std::string tmpl = (tmpdir && *tmpdir) ? std::string(tmpdir) : std::string("/tmp");
++  if (!tmpl.empty() && tmpl.back() != '/') tmpl.push_back('/');
++  tmpl += "rex_mem_XXXXXX";
++  std::vector<char> buf(tmpl.begin(), tmpl.end());
++  buf.push_back('\0');
++  int ret = mkstemp(buf.data());
++  if (ret < 0) {
++    return kFileMappingHandleInvalid;
++  }
++  unlink(buf.data());
++  if (rex_ftruncate64(ret, static_cast<off_t>(length)) != 0) {
++    close(ret);
++    return kFileMappingHandleInvalid;
++  }
++  return static_cast<FileMappingHandle>(ret);
++#else
+   oflag |= O_CREAT;
+   auto full_path = MakeShmName(path);
+   int ret = shm_open(full_path.c_str(), oflag, 0777);
+@@ -622,6 +666,7 @@ FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, siz
+   }
+   return static_cast<FileMappingHandle>(ret);
+ #endif
++#endif
+ }
+ 
+ void CloseFileMappingHandle(FileMappingHandle handle, const std::filesystem::path& path) {
+diff --git a/src/payload/src/core/rex_bridge_payload.cpp b/src/payload/src/core/rex_bridge_payload.cpp
+index af01ff16d..87bc74ddd 100644
+--- a/src/payload/src/core/rex_bridge_payload.cpp
++++ b/src/payload/src/core/rex_bridge_payload.cpp
+@@ -155,8 +155,8 @@ std::shared_ptr<spdlog::logger> GetLogger() {
+ 
+ namespace rex::thread {
+ global_recursive_mutex& global_critical_region::mutex() {
+-  static global_recursive_mutex region;
+-  return region;
++  static auto* region = new std::recursive_mutex();
++  return *reinterpret_cast<global_recursive_mutex*>(region);
+ }
+ }  // namespace rex::thread
+ 
+diff --git a/src/runtime/src/core/guest_step_sampler.cpp b/src/runtime/src/core/guest_step_sampler.cpp
+index 6554f9512..c267a7aee 100644
+--- a/src/runtime/src/core/guest_step_sampler.cpp
++++ b/src/runtime/src/core/guest_step_sampler.cpp
+@@ -38,7 +38,22 @@
+ #include <windows.h>
+ #elif defined(__APPLE__)
+ #include <mach/mach.h>
++#include <TargetConditionals.h>
++#if TARGET_OS_IPHONE
++#include <mach/vm_map.h>
++static inline kern_return_t mach_vm_read_overwrite(vm_map_t target_task, mach_vm_address_t address,
++                                                   mach_vm_size_t size, mach_vm_address_t data,
++                                                   mach_vm_size_t* outsize) {
++  vm_size_t tmp_out = 0;
++  kern_return_t kr = vm_read_overwrite(target_task, static_cast<vm_address_t>(address),
++                                       static_cast<vm_size_t>(size), static_cast<vm_address_t>(data),
++                                       &tmp_out);
++  if (outsize) *outsize = tmp_out;
++  return kr;
++}
++#else
+ #include <mach/mach_vm.h>
++#endif
+ #else
+ #include <sys/uio.h>
+ #include <unistd.h>

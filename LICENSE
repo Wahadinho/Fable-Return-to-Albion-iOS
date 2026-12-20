@@ -1,0 +1,49 @@
+MIT License
+
+Copyright (c) 2026 Ryan Matthew Fisher (Loreaxe), Matthew (adarec1994), Mirai-Miki 
+and the Fable 2: Return to Albion contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Scope
+
+The licence above covers the source code of Fable 2: Return to Albion itself.
+It does not cover:
+
+- Third-party code. Everything under a `thirdparty/` directory, and every git
+  submodule (rexglue-sdk, Fable2AssetBrowser, ncnn, zlib), keeps the licence
+  found beside it. That includes FFmpeg and libmspack, which are LGPL-2.1 or
+  later.
+
+- Code derived from rexglue-sdk, including `rexglue-net/shadow/`. It is
+  available under the BSD 3-Clause licence in `rexglue-net/rexglue-sdk/LICENSE`:
+
+      Copyright (c) 2026, Tom Clay
+      Portions derived from the Xenia project:
+      Copyright (c) 2022, Ben Vanik and Xenia project contributors
+
+- Fable 2 itself. This project ships no game code or data. The recompiled game
+  code that a build generates, and every game asset, belong to their owners.
+  You need your own copy of the game.
+
+Contributions made before this file changed to MIT were made under the BSD
+3-Clause licence, Copyright (c) 2026, Tom Clay, whose conditions still apply to
+those contributions.

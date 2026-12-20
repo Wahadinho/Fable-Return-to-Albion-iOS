@@ -1,0 +1,1103 @@
+diff --git a/Fable2/src/vfs/src/core/internal_state_guest.cpp b/Fable2/src/vfs/src/core/internal_state_guest.cpp
+index a7891e6a9..14ecee2df 100644
+--- a/Fable2/src/vfs/src/core/internal_state_guest.cpp
++++ b/Fable2/src/vfs/src/core/internal_state_guest.cpp
+@@ -11,9 +11,24 @@
+ #include <unistd.h>
+ #if defined(__APPLE__)
+ #include <mach/mach.h>
++#include <TargetConditionals.h>
++#if TARGET_OS_IPHONE
++#include <mach/vm_map.h>
++static inline kern_return_t mach_vm_read_overwrite(vm_map_t target_task, mach_vm_address_t address,
++                                                   mach_vm_size_t size, mach_vm_address_t data,
++                                                   mach_vm_size_t* outsize) {
++  vm_size_t tmp_out = 0;
++  kern_return_t kr = vm_read_overwrite(target_task, static_cast<vm_address_t>(address),
++                                       static_cast<vm_size_t>(size), static_cast<vm_address_t>(data),
++                                       &tmp_out);
++  if (outsize) *outsize = tmp_out;
++  return kr;
++}
++#else
+ #include <mach/mach_vm.h>
+ #endif
+ #endif
++#endif
+ #include <array>
+ #include <cstddef>
+ #include <cstring>
+diff --git a/Godot/assets/launcher/fable.png b/Godot/assets/launcher/fable.png
+index d1607b4b2..3ba25a5ff 100644
+Binary files a/Godot/assets/launcher/fable.png and b/Godot/assets/launcher/fable.png differ
+diff --git a/Godot/export_presets.cfg b/Godot/export_presets.cfg
+index 7c293fcd0..e0f8f3dde 100644
+--- a/Godot/export_presets.cfg
++++ b/Godot/export_presets.cfg
+@@ -336,7 +336,7 @@ custom_template/release=""
+ debug/export_console_wrapper=0
+ application/icon="res://assets/launcher/fable.png"
+ application/icon_interpolation=4
+-application/bundle_identifier="org.refii.returntoalbion"
++application/bundle_identifier="www.vrkutak.com.frta"
+ application/signature=""
+ application/app_category="Games"
+ application/short_version=""
+@@ -357,3 +357,49 @@ notarization/notarization=0
+ dotnet/include_scripts_content=true
+ dotnet/include_debug_symbols=true
+ dotnet/embed_build_outputs=false
++
++[preset.6]
++
++name="iOS"
++platform="iOS"
++runnable=true
++dedicated_server=false
++custom_features=""
++export_filter="all_resources"
++include_filter=""
++exclude_filter="assets/save/*,assets/save/**,assets/game/*,assets/game/**,assets/gui/*,assets/gui/**,tests/*,tests/**,android/*,android/**,build/*,build/**,levels/*,debug/*,docs/*,tools/*,*.tmp,refii.toml,android-runtime.json"
++export_path="../out/build/ios-xcode/FableReturnToAlbion.xcodeproj"
++encrypt_pck=false
++encrypt_directory=false
++script_export_mode=2
++
++[preset.6.options]
++
++custom_template/debug=""
++custom_template/release=""
++architectures/arm64=true
++application/app_store_team_id="0000000000"
++application/bundle_identifier="www.vrkutak.com.frta"
++application/signature=""
++application/short_version="1.0"
++application/version="1.0"
++application/copyright=""
++application/targeted_device_family=2
++application/min_ios_version="16.0"
++capabilities/access_wifi=true
++capabilities/push_notifications=false
++capabilities/performance_gaming_tier=true
++user_data_backup/allow=false
++icons/icon_120x120="res://assets/launcher/fable.png"
++icons/icon_152x152="res://assets/launcher/fable.png"
++icons/icon_167x167="res://assets/launcher/fable.png"
++icons/icon_180x180="res://assets/launcher/fable.png"
++icons/icon_1024x1024="res://assets/launcher/fable.png"
++landscape_launch_screens/iphone_2436x1125="res://assets/launcher/fable.png"
++landscape_launch_screens/ipad_2048x1536="res://assets/launcher/fable.png"
++storyboard/use_launch_screen_storyboard=true
++storyboard/launch_screen_image_mode=0
++shader_baker/enabled=false
++dotnet/include_scripts_content=false
++dotnet/include_debug_symbols=true
++dotnet/embed_build_outputs=true
+diff --git a/Godot/project.godot b/Godot/project.godot
+index c965e4645..89f6e0cfd 100644
+--- a/Godot/project.godot
++++ b/Godot/project.godot
+@@ -18,6 +18,7 @@ config/name="Fable: Return to Albion"
+ config/description="Unified launcher and engine for Fable: Return to Albion (Fable 2 & Fable 3)."
+ run/main_scene="res://main.tscn"
+ run/main_scene.android="res://src/android/AndroidGame.tscn"
++run/main_scene.ios="res://src/ios/iOSGame.tscn"
+ config/use_custom_user_dir=true
+ config/custom_user_dir_name="Fable Return to Albion"
+ config/project_settings_override="user://renderer.cfg"
+@@ -43,6 +44,7 @@ file_logging/max_log_files=10
+ [display]
+ 
+ window/handheld/orientation.android=4
++window/handheld/orientation.ios=4
+ window/size/viewport_width=1440
+ window/size/viewport_height=840
+ window/size/viewport_width.android=1560
+@@ -72,6 +74,8 @@ banks/game_data_root="res://../out/build/linux-amd64-debug/bin/assets/game/data"
+ 
+ textures/vram_compression/import_etc2_astc=true
+ renderer/rendering_method.android="forward_plus"
++renderer/rendering_method.ios="mobile"
++rendering_device/driver.ios="metal"
+ rendering_device/driver.android="vulkan"
+ rendering_device/staging_buffer/block_size_kb=1024
+ rendering_device/pipeline_cache/save_chunk_size_mb.android=0.25
+diff --git a/Godot/refii-launcher.csproj b/Godot/refii-launcher.csproj
+index 22d76db42..d01a2a622 100644
+--- a/Godot/refii-launcher.csproj
++++ b/Godot/refii-launcher.csproj
+@@ -42,6 +42,9 @@
+ 
+   <!-- The Android export's NativeAOT build (opt-in): src/android/Android.targets. -->
+   <Import Project="src/android/Android.targets" />
++  <PropertyGroup Condition="'$(GodotTargetPlatform)' == 'ios'">
++    <InvariantGlobalization>true</InvariantGlobalization>
++  </PropertyGroup>
+ 
+   <ItemGroup>
+     <Compile Remove="tests\**" />
+diff --git a/Godot/src/Engine/audio/Engine_AudioOutput.cs b/Godot/src/Engine/audio/Engine_AudioOutput.cs
+index eb3badacd..f48dfb790 100644
+--- a/Godot/src/Engine/audio/Engine_AudioOutput.cs
++++ b/Godot/src/Engine/audio/Engine_AudioOutput.cs
+@@ -1,4 +1,5 @@
+ using System;
++using System.Runtime.InteropServices;
+ using Godot;
+ using Refii.Core;
+ using Refii.Host;
+@@ -79,8 +80,13 @@ public partial class Engine_AudioOutput : Node
+ 		// The bridge is loaded by the first P/Invoke, which the owner has already made for the
+ 		// frame geometry. Godot must open THAT file: a different copy is a second module with
+ 		// its own, empty ring.
++		Engine_NativeLibraries.Install();
++		NativeLibrary.TryLoad(BridgeLibrary, typeof(Engine_NativeLibraries).Assembly, null, out _);
+ 		string? library = Engine_NativeLibraries.LoadedPath(BridgeLibrary)
+-			?? (Refii.Core.Engine_Platform.IsAndroid ? AndroidBridgePath() : null);  // Engine_AudioOutput.Android.cs
++			?? (Refii.Core.Engine_Platform.IsAndroid ? AndroidBridgePath()
++				: (OperatingSystem.IsIOS() || Refii.Core.Engine_Platform.IsMobileOs)
++					? System.IO.Path.Combine(AppContext.BaseDirectory, "Frameworks", "librefii_hostbridge.dylib")
++					: null);
+ 		if (library is null)
+ 		{
+ 			GD.PushError("[audio] the host bridge is not loaded, so the guest's output cannot be installed");
+@@ -192,6 +198,7 @@ public partial class Engine_AudioOutput : Node
+ 		string os = OperatingSystem.IsWindows() ? "windows"
+ 			: OperatingSystem.IsMacOS() ? "macos"
+ 			: Refii.Core.Engine_Platform.IsAndroid ? "android"
++			: (OperatingSystem.IsIOS() || Refii.Core.Engine_Platform.IsMobileOs) ? "ios"
+ 			: "linux";
+ 		string manifest =
+ 			"[configuration]\n" +
+diff --git a/Godot/src/Engine/core/Engine_AppRoot.cs b/Godot/src/Engine/core/Engine_AppRoot.cs
+index 107ad6018..5930764dd 100644
+--- a/Godot/src/Engine/core/Engine_AppRoot.cs
++++ b/Godot/src/Engine/core/Engine_AppRoot.cs
+@@ -182,7 +182,7 @@ public static partial class Engine_AppRoot
+ 		}
+ 
+ 		// Android: the app-private user-data directory (Engine_AppRoot.Android.cs).
+-		if (!IsTestHost && Engine_Platform.IsAndroid)
++		if (!IsTestHost && (Engine_Platform.IsAndroid || OperatingSystem.IsIOS()))
+ 		{
+ 			return ResolveAndroid();
+ 		}
+diff --git a/Godot/src/Engine/core/Engine_MemoryTier.cs b/Godot/src/Engine/core/Engine_MemoryTier.cs
+index 5b63b48f7..15f9eeb86 100644
+--- a/Godot/src/Engine/core/Engine_MemoryTier.cs
++++ b/Godot/src/Engine/core/Engine_MemoryTier.cs
+@@ -83,7 +83,7 @@ public static class Engine_MemoryTier
+     public const int LowRamHeroSourceMegabytes = 32;
+ 
+     private static readonly Lazy<MemoryTier> _hardwareTier = new(() =>
+-        ClassifyTotalMemoryBytes(ReadTotalMemoryBytes(), Engine_Platform.IsAndroid));
++        ClassifyTotalMemoryBytes(ReadTotalMemoryBytes(), Engine_Platform.IsAndroid || OperatingSystem.IsIOS()));
+     private static readonly Lazy<bool> _isLowRam = new(ReadLowRamMode);
+ 
+     private static long _loadBaseline = -1;
+@@ -135,7 +135,7 @@ public static class Engine_MemoryTier
+     {
+         if (totalBytes <= 0)
+         {
+-            return MemoryTier.High;
++            return OperatingSystem.IsIOS() ? MemoryTier.Low : MemoryTier.High;
+         }
+ 
+         long lowThreshold = unifiedMemoryPlatform ? AndroidLowRamThresholdBytes : LowRamThresholdBytes;
+diff --git a/Godot/src/Engine/core/Engine_NativeLibraries.cs b/Godot/src/Engine/core/Engine_NativeLibraries.cs
+index 1769c8a93..1b2252e59 100644
+--- a/Godot/src/Engine/core/Engine_NativeLibraries.cs
++++ b/Godot/src/Engine/core/Engine_NativeLibraries.cs
+@@ -137,7 +137,7 @@ public static partial class Engine_NativeLibraries
+ 	/// <summary>Platform file name for one of our libraries.</summary>
+ 	public static string FileNameFor(string library) =>
+ 		OperatingSystem.IsWindows() ? $"{library}.dll"
+-		: OperatingSystem.IsMacOS() ? $"lib{library}.dylib"
++		: (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS()) ? $"lib{library}.dylib"
+ 		: $"lib{library}.so";
+ 
+ 	private static IEnumerable<string> FileNamesFor(string library)
+@@ -149,7 +149,7 @@ public static partial class Engine_NativeLibraries
+ 			yield break;
+ 		}
+ 
+-		if (OperatingSystem.IsMacOS())
++		if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+ 		{
+ 			yield return $"lib{library}.dylib";
+ 			yield return $"{library}.dylib";
+@@ -230,6 +230,17 @@ public static partial class Engine_NativeLibraries
+ 
+ 	private static void PublishSearchPaths()
+ 	{
++		if (OperatingSystem.IsIOS())
++		{
++			try
++			{
++				string baseDir = AppContext.BaseDirectory;
++				if (!string.IsNullOrEmpty(baseDir))
++					AddSearchPath(System.IO.Path.Combine(baseDir, "Frameworks"));
++			}
++			catch { }
++		}
++
+ 		// Every build output under out/build. No config is hardcoded — they vary by
+ 		// platform and by debug/netplay — and the libraries land in different
+ 		// subdirectories per target, so all three are tried.
+@@ -258,6 +269,16 @@ public static partial class Engine_NativeLibraries
+ 			// The app root's bin/ first — the one location that is the same in a dev tree
+ 			// and an export, and the only one an installed player has.
+ 			AddSearchPath(Engine_AppRoot.BinDirectory);
++			if (OperatingSystem.IsIOS())
++			{
++				try
++				{
++					string? exeDir = System.IO.Path.GetDirectoryName(Godot.OS.GetExecutablePath());
++					if (!string.IsNullOrEmpty(exeDir))
++						AddSearchPath(System.IO.Path.Combine(exeDir, "Frameworks"));
++				}
++				catch { }
++			}
+ 			if (OperatingSystem.IsWindows())
+ 			{
+ 				try
+diff --git a/Godot/src/Engine/core/Engine_Platform.cs b/Godot/src/Engine/core/Engine_Platform.cs
+index 2acee0497..76032e896 100644
+--- a/Godot/src/Engine/core/Engine_Platform.cs
++++ b/Godot/src/Engine/core/Engine_Platform.cs
+@@ -39,7 +39,14 @@ public static class Engine_Platform
+ 	public static bool IsDesktopLinux => OperatingSystem.IsLinux() && !IsAndroid;
+ 
+ 	/// <summary>True on a mobile/handheld OS without a desktop shell to quit to.</summary>
+-	public static bool IsMobileOs => IsAndroid || OperatingSystem.IsIOS();
++	public static bool IsIOS =>
++#if GODOT_IOS || IOS
++		true;
++#else
++		OperatingSystem.IsIOS();
++#endif
++
++	public static bool IsMobileOs => IsAndroid || IsIOS;
+ 
+ 	/// <summary>True when running under Godot's Forward Mobile renderer (on Android or desktop).</summary>
+ 	public static bool IsMobileRenderer
+diff --git a/Godot/src/Engine/tex/Engine_TexLibrary.cs b/Godot/src/Engine/tex/Engine_TexLibrary.cs
+index dac7c56b6..d0080eee6 100644
+--- a/Godot/src/Engine/tex/Engine_TexLibrary.cs
++++ b/Godot/src/Engine/tex/Engine_TexLibrary.cs
+@@ -687,8 +687,9 @@ public static class Engine_TexLibrary
+ 	/// <paramref name="maxBytes"/> on a least-recently-used basis so repeated hub swaps on
+ 	/// desktop keep hot shared assets resident without unbounded VRAM growth.
+ 	/// </summary>
+-	public static void TrimToBudget(long maxBytes = 768L * 1024L * 1024L)
++	public static void TrimToBudget(long maxBytes = -1)
+ 	{
++		if (maxBytes < 0) maxBytes = OperatingSystem.IsIOS() ? 128L * 1024L * 1024L : 768L * 1024L * 1024L;
+ 		if (maxBytes <= 0)
+ 		{
+ 			Clear();
+@@ -755,6 +756,10 @@ public static class Engine_TexLibrary
+ 							{
+ 								CpuImages.Remove(tex);
+ 								LibraryEntries.Remove(tex);
++								if (OperatingSystem.IsIOS() && GodotObject.IsInstanceValid(tex))
++								{
++									tex.Dispose();
++								}
+ 							}
+ 						}
+ 					}
+@@ -768,6 +773,10 @@ public static class Engine_TexLibrary
+ 							{
+ 								freedIds.Add(removedOrm.TracedRidId);
+ 							}
++							if (OperatingSystem.IsIOS() && removedOrm.Texture is { } ormTex && GodotObject.IsInstanceValid(ormTex))
++							{
++								ormTex.Dispose();
++							}
+ 						}
+ 					}
+ 				}
+@@ -2355,6 +2364,7 @@ public static class Engine_TexLibrary
+ 	/// <summary>Associates a CPU <see cref="Image"/> with <paramref name="texture"/> so <see cref="ComposedOrm"/> never reads it back from the GPU.</summary>
+ 	public static void RegisterCpuImage(Texture2D? texture, Image? image)
+ 	{
++		if (OperatingSystem.IsIOS()) return;
+ 		if (texture is not null && image is not null && !image.IsEmpty())
+ 		{
+ 			CpuImages.AddOrUpdate(texture, image);
+diff --git a/Godot/src/Engine/tex/Engine_TexSettings.cs b/Godot/src/Engine/tex/Engine_TexSettings.cs
+index d352e5b39..3309165b0 100644
+--- a/Godot/src/Engine/tex/Engine_TexSettings.cs
++++ b/Godot/src/Engine/tex/Engine_TexSettings.cs
+@@ -82,6 +82,7 @@ public static class Engine_TexSettings
+ 			Load();
+ 			lock (Gate)
+ 			{
++				if (OperatingSystem.IsIOS()) return false;
+ 				return _upscaleEnabled && _upscaleWhen != "off";
+ 			}
+ 		}
+@@ -151,6 +152,7 @@ public static class Engine_TexSettings
+ 			Load();
+ 			lock (Gate)
+ 			{
++				if (OperatingSystem.IsIOS()) return 256;
+ 				return _budgetMegabytes;
+ 			}
+ 		}
+@@ -558,6 +560,14 @@ public static class Engine_TexSettings
+ 			// does not scale past about four, so the extra workers buy nothing and cost most of a
+ 			// gigabyte. The two commonest core counts in the survey (8 and 6) land on four and
+ 			// three either way, so the cap only affects machines where it is free.
++			if (OperatingSystem.IsIOS())
++			{
++				_upscaleEnabled = false;
++				_workersAuto = 1;
++				_workers = 1;
++				_budgetAuto = 256;
++				_budgetMegabytes = Math.Min(_budgetMegabytes > 0 ? _budgetMegabytes : 256, 256);
++			}
+ 			_workers = Math.Clamp(_workers, 1, 4);
+ 			_budgetMegabytes = Math.Max(64, _budgetMegabytes);
+ 			_ormAoStrength = Math.Clamp(_ormAoStrength, 0.0f, 4.0f);
+diff --git a/Godot/src/Engine/tex/Engine_TexturePrepare.cs b/Godot/src/Engine/tex/Engine_TexturePrepare.cs
+index 2c78d4d1c..153128d27 100644
+--- a/Godot/src/Engine/tex/Engine_TexturePrepare.cs
++++ b/Godot/src/Engine/tex/Engine_TexturePrepare.cs
+@@ -31,6 +31,7 @@ public sealed record Engine_TextureFormatPolicy(bool Enabled, bool Bc1, bool Bc2
+ 
+     /// <summary>The same for colour maps, which show the difference sooner than normal maps do.</summary>
+     public const int ReducedColorMapMinimumEdge = 512;
++    public static int EffectiveColorMapMinimumEdge => OperatingSystem.IsIOS() ? 256 : ReducedColorMapMinimumEdge;
+ 
+     /// <summary>True when at least one game texture format lacks native GPU support and requires CPU preparation.</summary>
+     public bool RequiresPreparation => Enabled && (!Bc1 || !Bc2 || !Bc3 || !Bc4 || !Bc5 || !Rgb8);
+@@ -49,8 +50,8 @@ public sealed record Engine_TextureFormatPolicy(bool Enabled, bool Bc1, bool Bc2
+         Enabled && ReduceNormalMaps && mipmaps && Math.Min(width, height) >= source switch
+         {
+             Image.Format.RgtcRg when !Bc5 => ReducedNormalMapMinimumEdge,
+-            Image.Format.Dxt1 when !Bc1 && world => ReducedColorMapMinimumEdge,
+-            Image.Format.Dxt5 when !Bc3 && world => ReducedColorMapMinimumEdge,
++            Image.Format.Dxt1 when !Bc1 && world => EffectiveColorMapMinimumEdge,
++            Image.Format.Dxt5 when !Bc3 && world => EffectiveColorMapMinimumEdge,
+             _ => int.MaxValue,
+         };
+ 
+@@ -143,6 +144,14 @@ public static class Engine_TexturePrepare
+         RenderingDevice? device = RenderingServer.CreateLocalRenderingDevice();
+         if (device is null)
+         {
++            if (OperatingSystem.IsIOS())
++            {
++                Volatile.Write(ref _policy, new Engine_TextureFormatPolicy(
++                    Enabled: true, Bc1: false, Bc2: false, Bc3: false, Bc4: false, Bc5: false, Rgb8: false,
++                    Astc4x4: true, TranscodeAstc: true, ReduceNormalMaps: true, EacNormals: true));
++                GD.Print("[tex] iOS Metal ASTC4x4 + EAC + top-mip reduction policy enabled");
++                return;
++            }
+             GD.PushWarning("[tex] could not create local RenderingDevice for format probe; assuming native texture formats");
+             return;
+         }
+@@ -153,7 +162,7 @@ public static class Engine_TexturePrepare
+         {
+             var settings = Engine_RefiiConfig.Read(out _);
+             transcode = Engine_RefiiConfig.Bool(settings, "android_astc_textures", true);
+-            eacNormals = Engine_RefiiConfig.Bool(settings, "android_eac_normals", false);
++            eacNormals = Engine_RefiiConfig.Bool(settings, "android_eac_normals", OperatingSystem.IsIOS());
+             reduceNormalMaps = Engine_MemoryTier.IsLowRam;
+         }
+         catch (Exception) { }
+diff --git a/Godot/src/Engine/tex/Engine_TextureUpload.cs b/Godot/src/Engine/tex/Engine_TextureUpload.cs
+index d51b51eed..cb6cd4f06 100644
+--- a/Godot/src/Engine/tex/Engine_TextureUpload.cs
++++ b/Godot/src/Engine/tex/Engine_TextureUpload.cs
+@@ -599,7 +599,7 @@ public static class Engine_TextureUpload
+                     FreePoolImages[pKey] = stack;
+                 }
+ 
+-                if (stack.Count < MaxPooledImagesPerLayout)
++                if (!System.OperatingSystem.IsIOS() && stack.Count < MaxPooledImagesPerLayout)
+                 {
+                     stack.Push(pImg);
+                 }
+diff --git a/Godot/src/Titles/Fable2/android/AndroidTouchControls.cs b/Godot/src/Titles/Fable2/android/AndroidTouchControls.cs
+index 691a593e0..aea6f5e27 100644
+--- a/Godot/src/Titles/Fable2/android/AndroidTouchControls.cs
++++ b/Godot/src/Titles/Fable2/android/AndroidTouchControls.cs
+@@ -1,3 +1,4 @@
++using System;
+ using System.Linq;
+ using System.Collections.Generic;
+ using Godot;
+@@ -328,7 +329,7 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+             }
+ 
+             _pad.SetLayout(context, controls, _passThrough,
+-                AndroidTouchLayout.StickRadius * AndroidTouchLayout.Unit(size, _scale));
++                AndroidTouchLayout.StickRadius * AndroidTouchLayout.Unit(size, _scale) * AndroidTouchCustomLayout.Of(context, "Stick").Size);
+         }
+ 
+         foreach (string action in _pad.TakeActions())
+@@ -772,7 +773,7 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+                 case TouchControlKind.Look:
+                     continue;
+                 case TouchControlKind.DPad when control.OverHud:
+-                    DrawHudSlots(unit, idle);
++                    DrawHudSlots(control, unit, idle);
+                     continue;
+                 case TouchControlKind.DPad:
+                     DrawDPad(control, font, unit, idle);
+@@ -832,7 +833,7 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+             float radius = control.Bounds.Size.X * 0.5f;
+             bool chosen = will == current;
+             bool pressed = _pad.IsActive(control.Id);
+-            DrawCircle(centre, radius, Colors.Black with { A = 0.55f });
++            if (Refii.Core.Engine_Platform.IsIOS) DrawLiquidGlassDisc(centre, radius, pressed ? 0.55f : 0.34f, chosen ? trim : Colors.White, (chosen ? 2.5f : 1.5f) * unit, unit); else DrawCircle(centre, radius, Colors.Black with { A = 0.55f });
+             if (!_willIcons.TryGetValue(will, out Texture2D? icon) || icon is null)
+             {
+                 _willIcons[will] = icon = Engine_UiSpellAssignSet.WillIcon(will);
+@@ -869,6 +870,15 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+         Color trim = Engine_UiKeyGlyphs.TrimColour;
+         if (control.Round && control.Label.Length == 1 && "ABXY".Contains(control.Label))
+         {
++            if (Refii.Core.Engine_Platform.IsIOS)
++            {
++                float rFace = control.Bounds.Size.X * 0.5f;
++                DrawLiquidGlassDisc(centre, rFace, active ? Mathf.Min(1f, alpha + 0.32f) : alpha, active ? trim : Colors.White, (active ? 2.6f : 1.75f) * unit, unit, pressed: active);
++                DrawText(control.Label, centre, rFace * 0.95f, (active ? trim.Lightened(0.25f) : Colors.White) with { A = Mathf.Min(1f, alpha + 0.55f) }, fallback, top: false);
++                if (control.Caption.Length > 0)
++                    DrawText(control.Caption, new Vector2(centre.X, control.Bounds.End.Y + 4f * unit), 20f * unit, trim with { A = Mathf.Min(1f, alpha + 0.35f) }, fallback, top: true);
++                return;
++            }
+             // A FACE BUTTON IS COLOURED GLASS AT REST: between the game's glossy controller art
+             // (Engine_UiKeyGlyphs.PadAtlas), which over a dark scene reads as solid at any opacity
+             // that keeps its colours, and a bare outline. Pressed, the game's pressed orb, opaque.
+@@ -914,23 +924,31 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+         if (control.Round)
+         {
+             float radius = control.Bounds.Size.X * 0.5f;
+-            DrawCircle(centre, radius, plate);
+-            DrawArc(centre, radius - rimWidth * 0.5f, 0f, Mathf.Tau, 48, rim, rimWidth, true);
++            if (Refii.Core.Engine_Platform.IsIOS) DrawLiquidGlassDisc(centre, radius, alpha, (latched || active) ? trim : Colors.White, rimWidth, unit, pressed: active);
++            else { DrawCircle(centre, radius, plate); DrawArc(centre, radius - rimWidth * 0.5f, 0f, Mathf.Tau, 48, rim, rimWidth, true); }
+         }
+         else
+         {
+-            _box.BgColor = plate;
+-            _box.BorderColor = rim;
+-            _box.SetCornerRadiusAll((int)(control.Bounds.Size.Y * 0.3f));
+-            _box.SetBorderWidthAll((int)Mathf.Max(1f, rimWidth));
+-            DrawStyleBox(_box, control.Bounds);
+-            if (DrawPillIcon(control, trim with { A = Mathf.Min(1f, alpha + 0.4f) }, unit))
++            if (Refii.Core.Engine_Platform.IsIOS)
++            {
++                DrawLiquidGlassPill(control.Bounds, alpha, active, latched, Engine_UiKeyGlyphs.TrimColour, unit);
++            }
++            else
++            {
++                _box.BgColor = plate;
++                _box.BorderColor = rim;
++                _box.SetCornerRadiusAll((int)(control.Bounds.Size.Y * 0.3f));
++                _box.SetBorderWidthAll((int)Mathf.Max(1f, rimWidth));
++                DrawStyleBox(_box, control.Bounds);
++            }
++            Color pillInk = (Refii.Core.Engine_Platform.IsIOS ? Colors.White : trim) with { A = Mathf.Min(1f, alpha + 0.50f) };
++            if (DrawPillIcon(control, pillInk, unit))
+             {
+                 // The word in the room right of the icon.
+                 float pillHeight = control.Bounds.Size.Y;
+                 float left = control.Bounds.Position.X + pillHeight * 0.85f, right = control.Bounds.End.X - pillHeight * 0.25f;
+                 DrawText(control.Label, new Vector2((left + right) * 0.5f, centre.Y), pillHeight * 0.42f,
+-                    trim with { A = Mathf.Min(1f, alpha + 0.4f) }, fallback, top: false);
++                    pillInk, fallback, top: false);
+                 return;
+             }
+         }
+@@ -941,7 +959,7 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+             // now, Lock a target ring; a menu's tab buttons a double chevron pointing their way.
+             // Each named small beneath.
+             float radius = control.Bounds.Size.X * 0.5f;
+-            Color ink = trim with { A = Mathf.Min(1f, alpha + 0.45f) };
++            Color ink = (Refii.Core.Engine_Platform.IsIOS ? Colors.White : trim) with { A = Mathf.Min(1f, alpha + 0.50f) };
+             if (control.Id == "RT")
+             {
+                 int will = Engine_UiSpellAssignSet.HeroSpells.On(0) ?? -1;
+@@ -1025,6 +1043,166 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+     /// controller's name ties the two: on a round control's top corner toward the middle of the
+     /// screen, on a pill's top edge over its icon.
+     /// </summary>
++    private void DrawLiquidGlassDisc(Vector2 centre, float radius, float alpha, Color accentRim, float rimWidth, float unit, bool pressed = false)
++    {
++        float a = Mathf.Clamp(alpha, 0.10f, 1f);
++        Color warmGold = new Color(0.96f, 0.78f, 0.34f);
++        // 1. Deep smoked glass base
++        DrawCircle(centre, radius, new Color(0.05f, 0.06f, 0.09f, a * (pressed ? 0.65f : 0.44f)));
++        // 2. Warm Fable-gold + frosted glass body tint
++        DrawCircle(centre, radius * 0.96f, warmGold with { A = a * (pressed ? 0.28f : 0.11f) });
++        DrawCircle(centre + new Vector2(0f, -radius * 0.14f), radius * 0.78f, new Color(1f, 1f, 1f, a * (pressed ? 0.22f : 0.08f)));
++        // 3. Inner refractive glass ring
++        DrawArc(centre, radius - 3.4f * unit, 0f, Mathf.Tau, 56, warmGold with { A = a * 0.24f }, 1.4f * unit, true);
++        // 4. Crisp top specular highlight arc (curved glass reflection)
++        DrawArc(centre, radius - 2.0f * unit, -Mathf.Pi * 0.84f, -Mathf.Pi * 0.16f, 36,
++            new Color(1f, 0.98f, 0.90f, Mathf.Min(0.88f, a * 0.82f)), 2.6f * unit, true);
++        // 5. Warm golden bottom caustic bounce arc
++        DrawArc(centre, radius - 2.2f * unit, Mathf.Pi * 0.20f, Mathf.Pi * 0.80f, 28,
++            warmGold with { A = Mathf.Min(0.65f, a * 0.48f) }, 2.0f * unit, true);
++        // 6. Outer crystal-gold glass rim
++        Color outerRim = pressed ? accentRim : accentRim.Lerp(warmGold, 0.35f);
++        DrawArc(centre, radius - rimWidth * 0.5f, 0f, Mathf.Tau, 60,
++            outerRim with { A = Mathf.Min(1f, a * 0.86f) }, rimWidth, true);
++    }
++
++    private void DrawLiquidGlassPill(Rect2 rect, float alpha, bool active, bool latched, Color trim, float unit)
++    {
++        float a = Mathf.Clamp(alpha, 0.10f, 1f);
++        Color warmGold = new Color(0.96f, 0.78f, 0.34f);
++        int cr = (int)(rect.Size.Y * 0.48f);
++        _box.BgColor = new Color(0.05f, 0.06f, 0.09f, a * (active ? 0.66f : 0.46f));
++        _box.BorderColor = ((latched || active) ? trim : Colors.White.Lerp(warmGold, 0.40f)) with { A = Mathf.Min(1f, a * 0.84f) };
++        _box.SetCornerRadiusAll(cr);
++        _box.SetBorderWidthAll((int)Mathf.Max(1f, (latched ? 2.8f : 1.7f) * unit));
++        DrawStyleBox(_box, rect);
++
++        // Warm golden glass inner glow + top white specular reflection bar
++        var inner = rect.Grow(-2f * unit);
++        _box.BgColor = warmGold with { A = a * (active ? 0.26f : 0.10f) };
++        _box.BorderColor = new Color(1f, 1f, 1f, a * 0.18f);
++        _box.SetCornerRadiusAll(Math.Max(2, cr - (int)(2f * unit)));
++        _box.SetBorderWidthAll((int)Mathf.Max(1f, 1f * unit));
++        DrawStyleBox(_box, inner);
++
++        float inset = rect.Size.Y * 0.38f;
++        if (rect.Size.X > inset * 2.2f)
++        {
++            Vector2 p0 = new(rect.Position.X + inset, rect.Position.Y + 2.2f * unit);
++            Vector2 p1 = new(rect.End.X - inset, rect.Position.Y + 2.2f * unit);
++            DrawLine(p0, p1, new Color(1f, 0.98f, 0.90f, Mathf.Min(0.80f, a * 0.72f)), 2.0f * unit, true);
++            Vector2 b0 = new(rect.Position.X + inset, rect.End.Y - 2.2f * unit);
++            Vector2 b1 = new(rect.End.X - inset, rect.End.Y - 2.2f * unit);
++            DrawLine(b0, b1, warmGold with { A = Mathf.Min(0.55f, a * 0.42f) }, 1.6f * unit, true);
++        }
++    }
++
++    private void DrawXboxVectorGlyph(char letter, Vector2 centre, float r, Color ink, float unit)
++    {
++        // Bold filled Xbox 360-style sculptural letterforms with drop shadow & warm glass tint
++        Color shadow = new Color(0f, 0f, 0f, ink.A * 0.55f);
++        Vector2 sh = new Vector2(0f, 2.0f * unit);
++
++        void FillPoly(Vector2[] pts)
++        {
++            var s = new Vector2[pts.Length];
++            for (int i = 0; i < pts.Length; i++) s[i] = pts[i] + sh;
++            DrawColoredPolygon(s, shadow);
++            DrawColoredPolygon(pts, ink);
++        }
++
++        if (letter == 'A')
++        {
++            // Bold Xbox 360 A: wide rounded legs + thick low crossbar + triangular counter cutout
++            FillPoly(new[]
++            {
++                centre + new Vector2(-r * 0.80f, r * 0.82f),
++                centre + new Vector2(-r * 0.22f, -r * 0.82f),
++                centre + new Vector2(r * 0.22f, -r * 0.82f),
++                centre + new Vector2(r * 0.80f, r * 0.82f),
++                centre + new Vector2(r * 0.44f, r * 0.82f),
++                centre + new Vector2(r * 0.31f, r * 0.42f),
++                centre + new Vector2(-r * 0.31f, r * 0.42f),
++                centre + new Vector2(-r * 0.44f, r * 0.82f),
++            });
++            // Inner triangle hole
++            FillPoly(new[]
++            {
++                centre + new Vector2(0f, -r * 0.36f),
++                centre + new Vector2(r * 0.20f, r * 0.16f),
++                centre + new Vector2(-r * 0.20f, r * 0.16f),
++            });
++        }
++        else if (letter == 'B')
++        {
++            // Bold Xbox 360 B: thick stem + two plump rounded bowls
++            FillPoly(new[]
++            {
++                centre + new Vector2(-r * 0.62f, -r * 0.82f),
++                centre + new Vector2(r * 0.28f, -r * 0.82f),
++                centre + new Vector2(r * 0.58f, -r * 0.62f),
++                centre + new Vector2(r * 0.58f, -r * 0.22f),
++                centre + new Vector2(r * 0.34f, -r * 0.04f),
++                centre + new Vector2(r * 0.68f, r * 0.16f),
++                centre + new Vector2(r * 0.68f, r * 0.60f),
++                centre + new Vector2(r * 0.34f, r * 0.82f),
++                centre + new Vector2(-r * 0.62f, r * 0.82f),
++            });
++            Color hole = new Color(0.06f, 0.07f, 0.10f, ink.A * 0.85f);
++            DrawColoredPolygon(new[]
++            {
++                centre + new Vector2(-r * 0.28f, -r * 0.54f),
++                centre + new Vector2(r * 0.18f, -r * 0.54f),
++                centre + new Vector2(r * 0.26f, -r * 0.38f),
++                centre + new Vector2(r * 0.18f, -r * 0.20f),
++                centre + new Vector2(-r * 0.28f, -r * 0.20f),
++            }, hole);
++            DrawColoredPolygon(new[]
++            {
++                centre + new Vector2(-r * 0.28f, r * 0.12f),
++                centre + new Vector2(r * 0.24f, r * 0.12f),
++                centre + new Vector2(r * 0.34f, r * 0.34f),
++                centre + new Vector2(r * 0.24f, r * 0.54f),
++                centre + new Vector2(-r * 0.28f, r * 0.54f),
++            }, hole);
++        }
++        else if (letter == 'X')
++        {
++            // Bold Xbox 360 X: flared sculptural diagonal blades
++            FillPoly(new[]
++            {
++                centre + new Vector2(-r * 0.78f, -r * 0.82f),
++                centre + new Vector2(-r * 0.40f, -r * 0.82f),
++                centre + new Vector2(0f, -r * 0.24f),
++                centre + new Vector2(r * 0.40f, -r * 0.82f),
++                centre + new Vector2(r * 0.78f, -r * 0.82f),
++                centre + new Vector2(r * 0.24f, 0f),
++                centre + new Vector2(r * 0.78f, r * 0.82f),
++                centre + new Vector2(r * 0.40f, r * 0.82f),
++                centre + new Vector2(0f, r * 0.24f),
++                centre + new Vector2(-r * 0.40f, r * 0.82f),
++                centre + new Vector2(-r * 0.78f, r * 0.82f),
++                centre + new Vector2(-r * 0.24f, 0f),
++            });
++        }
++        else if (letter == 'Y')
++        {
++            // Bold Xbox 360 Y: wide upper arms + thick central stem
++            FillPoly(new[]
++            {
++                centre + new Vector2(-r * 0.78f, -r * 0.82f),
++                centre + new Vector2(-r * 0.38f, -r * 0.82f),
++                centre + new Vector2(0f, -r * 0.14f),
++                centre + new Vector2(r * 0.38f, -r * 0.82f),
++                centre + new Vector2(r * 0.78f, -r * 0.82f),
++                centre + new Vector2(r * 0.18f, r * 0.16f),
++                centre + new Vector2(r * 0.18f, r * 0.82f),
++                centre + new Vector2(-r * 0.18f, r * 0.82f),
++                centre + new Vector2(-r * 0.18f, r * 0.16f),
++            });
++        }
++    }
++
+     private void DrawPadName(TouchControl control, float alpha, float unit, Font fallback)
+     {
+         string name = AndroidTouchLayout.PadName(control);
+@@ -1163,16 +1341,24 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+     /// The items pressed where the game draws them: a faint ring round each of the HUD's four
+     /// slots, so the game's own icons show through, and the held one lit.
+     /// </summary>
+-    private void DrawHudSlots(float unit, float alpha)
++    private void DrawHudSlots(TouchControl control, float unit, float alpha)
+     {
+         // Drawn even while the HUD hides its slots, so the item buttons can always be found.
+-        (Vector2 Centre, float Reach) slots = _laidOutSlots ?? AndroidTouchLayout.DefaultItemSlots(_laidOutSize);
++        (Vector2 Centre, float Reach) baseSlots = _laidOutSlots ?? AndroidTouchLayout.DefaultItemSlots(_laidOutSize);
++        float dpadScale = AndroidTouchCustomLayout.Of(_pad.Context, control.Id).Size;
++        var slots = (Centre: control.Bounds.GetCenter(), Reach: baseSlots.Reach * dpadScale);
+         float ring = Mathf.Max(slots.Reach * 0.62f, 16f * unit);
+         foreach ((uint bit, Vector2 direction) in DPadArms)
+         {
+             Vector2 at = slots.Centre + direction * slots.Reach;
+             bool lit = (_pad.DPadBits & bit) != 0;
+             Color trim = Engine_UiKeyGlyphs.TrimColour;
++            if (Refii.Core.Engine_Platform.IsIOS)
++            {
++                DrawLiquidGlassDisc(at, ring, lit ? Mathf.Min(1f, alpha + 0.35f) : alpha * 0.85f,
++                    lit ? trim : Colors.White, (lit ? 2.4f : 1.5f) * unit, unit, pressed: lit);
++                continue;
++            }
+             if (lit)
+             {
+                 DrawCircle(at, ring, trim with { A = alpha * 0.45f });
+@@ -1236,14 +1422,19 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+         Vector2 centre = control.Bounds.GetCenter();
+         float reach = control.Bounds.Size.X * 0.5f, arm = reach * 0.72f;
+         uint held = _pad.DPadBits;
+-        Color idleFill = Engine_UiKeyGlyphs.PlateColour with { A = alpha * 0.7f };
+-        Color litFill = Engine_UiKeyGlyphs.TrimColour with { A = alpha * 0.6f };
+-        Color rim = Engine_UiKeyGlyphs.TrimColour with { A = alpha * 0.7f };
+-        // One rounded outline, filled and then traced, so it reads over a dark street as well as a
+-        // bright sky and its corners round like the pills' and buttons'.
++        bool iosGlass = Refii.Core.Engine_Platform.IsIOS;
++        Color warmGold = new Color(0.96f, 0.78f, 0.34f);
++        Color idleFill = iosGlass ? new Color(0.05f, 0.06f, 0.09f, alpha * 0.48f) : Engine_UiKeyGlyphs.PlateColour with { A = alpha * 0.7f };
++        Color litFill = iosGlass ? warmGold with { A = alpha * 0.38f } : Engine_UiKeyGlyphs.TrimColour with { A = alpha * 0.6f };
++        Color rim = iosGlass ? Colors.White.Lerp(warmGold, 0.45f) with { A = Mathf.Min(1f, alpha * 0.85f) } : Engine_UiKeyGlyphs.TrimColour with { A = alpha * 0.7f };
++        Color arrowInk = iosGlass ? Colors.White with { A = Mathf.Min(1f, alpha + 0.50f) } : rim;
+         (Vector2[] fill, Vector2[] trace) = RoundedCross(centre, reach, arm);
+         DrawColoredPolygon(fill, idleFill);
+-        DrawPolyline(trace, rim, Mathf.Max(1f, 2f * unit), true);
++        if (iosGlass)
++        {
++            DrawColoredPolygon(fill, warmGold with { A = alpha * 0.11f });
++        }
++        DrawPolyline(trace, rim, Mathf.Max(1.5f, 2.0f * unit), true);
+         _box.SetCornerRadiusAll((int)(arm * 0.3f));
+         _box.SetBorderWidthAll(0);
+         foreach ((uint bit, Vector2 direction) in DPadArms)
+@@ -1261,7 +1452,7 @@ public partial class AndroidTouchControls : Control, IAndroidTouchControls
+             _chevron[0] = point;
+             _chevron[1] = back + side;
+             _chevron[2] = back - side;
+-            DrawColoredPolygon(_chevron, rim);
++            DrawColoredPolygon(_chevron, arrowInk);
+         }
+ 
+         if (control.Caption.Length > 0)
+diff --git a/Godot/src/android/AndroidTouchCustomLayout.cs b/Godot/src/android/AndroidTouchCustomLayout.cs
+index c7760d290..6003a0c3d 100644
+--- a/Godot/src/android/AndroidTouchCustomLayout.cs
++++ b/Godot/src/android/AndroidTouchCustomLayout.cs
+@@ -77,7 +77,7 @@ public static class AndroidTouchCustomLayout
+ 
+     /// <summary>Whether a control can be moved and resized: a button or pill, not a region or the HUD's item ring.</summary>
+     public static bool Editable(TouchControl control) =>
+-        control.Kind is not (TouchControlKind.Stick or TouchControlKind.Look) && !control.OverHud &&
++        control.Kind != TouchControlKind.Look &&
+         !control.Id.StartsWith(AndroidTouchLayout.SpellPrefix, StringComparison.Ordinal) &&
+         control.Id != AndroidTouchLayout.SpellsClose && !AndroidTouchModControls.IsArea(control);
+ 
+@@ -92,7 +92,7 @@ public static class AndroidTouchCustomLayout
+         var adjusted = new List<TouchControl>(controls.Count);
+         foreach (TouchControl control in controls)
+         {
+-            adjusted.Add(Editable(control) && layout.TryGetValue(control.Id, out TouchAdjust? adjust)
++            adjusted.Add(Editable(control) && control.Kind != TouchControlKind.Stick && layout.TryGetValue(control.Id, out TouchAdjust? adjust)
+                 ? control with { Bounds = Adjusted(control.Bounds, adjust, size) }
+                 : control);
+         }
+@@ -118,7 +118,7 @@ public static class AndroidTouchCustomLayout
+     /// <summary>Shifts a control by <paramref name="delta"/> canvas units on a screen of <paramref name="size"/>.</summary>
+     public static void Move(TouchContext screen, string id, Vector2 delta, Vector2 size)
+     {
+-        if (size.X <= 0f || size.Y <= 0f) return;
++        if (size.X <= 0f || size.Y <= 0f || id == "Stick") return;
+         TouchAdjust was = Of(screen, id);
+         Set(screen, id, was with { Dx = was.Dx + delta.X / size.X, Dy = was.Dy + delta.Y / size.Y });
+     }
+diff --git a/Godot/src/android/AndroidTouchEditor.cs b/Godot/src/android/AndroidTouchEditor.cs
+index fdf39a525..69bd0cf18 100644
+--- a/Godot/src/android/AndroidTouchEditor.cs
++++ b/Godot/src/android/AndroidTouchEditor.cs
+@@ -149,7 +149,8 @@ public partial class AndroidTouchEditor : CanvasLayer
+                 if (_toolbar?.GetGlobalRect().HasPoint(touch.Position) == true) return;
+                 // The smallest control under the finger: a pill over a larger region wins.
+                 Picked = Editable().Where(c => c.Hit(touch.Position))
+-                    .OrderBy(c => c.Bounds.Size.LengthSquared()).FirstOrDefault()?.Id;
++                    .OrderBy(c => c.Kind == TouchControlKind.Stick ? 1 : 0)
++                    .ThenBy(c => c.Bounds.Size.LengthSquared()).FirstOrDefault()?.Id;
+                 _finger = Picked is null ? -1 : touch.Index;
+                 Refresh();
+                 break;
+diff --git a/Godot/src/android/AndroidTouchEditorSurface.cs b/Godot/src/android/AndroidTouchEditorSurface.cs
+index eb2f0b7f4..80a640ee6 100644
+--- a/Godot/src/android/AndroidTouchEditorSurface.cs
++++ b/Godot/src/android/AndroidTouchEditorSurface.cs
+@@ -26,7 +26,17 @@ public partial class AndroidTouchEditorSurface : Control
+             bool picked = control.Id == Editor.Picked;
+             Color edge = picked ? new Color(1f, 0.82f, 0.4f) : new Color(1f, 1f, 1f, 0.9f);
+             Color fill = picked ? new Color(1f, 0.82f, 0.4f, 0.25f) : new Color(1f, 1f, 1f, 0.12f);
+-            if (control.Round)
++            if (control.Kind == TouchControlKind.Stick)
++            {
++                Vector2 vp = GetViewportRect().Size;
++                float u = vp.Y / 720f;
++                float stickSize = AndroidTouchCustomLayout.Of(TouchContext.World, control.Id).Size;
++                float radius = AndroidTouchLayout.StickRadius * u * stickSize;
++                Vector2 c = new(control.Bounds.Position.X + radius + 36f * u, control.Bounds.End.Y - radius - 96f * u);
++                DrawCircle(c, radius, fill);
++                DrawArc(c, radius, 0f, Mathf.Tau, 56, edge, picked ? 5f : 3f);
++            }
++            else if (control.Round)
+             {
+                 float radius = control.Bounds.Size.X * 0.5f;
+                 DrawCircle(control.Bounds.GetCenter(), radius, fill);
+diff --git a/Godot/src/android/AndroidTouchLayout.cs b/Godot/src/android/AndroidTouchLayout.cs
+index 306c152ce..81368bb9e 100644
+--- a/Godot/src/android/AndroidTouchLayout.cs
++++ b/Godot/src/android/AndroidTouchLayout.cs
+@@ -462,7 +462,17 @@ public static class AndroidTouchLayout
+         new(radius * Mathf.Cos(Mathf.DegToRad(degrees)), radius * Mathf.Sin(Mathf.DegToRad(degrees)));
+ 
+     /// <summary>One layout unit in canvas units: a 720-unit-tall canvas at the player's scale.</summary>
+-    public static float Unit(Vector2 size, float scale) => size.Y / 720f * Mathf.Clamp(scale, MinScale, MaxScale);
++    public static float Unit(Vector2 size, float scale)
++    {
++        float deviceFit = 1f;
++        if (Refii.Core.Engine_Platform.IsIOS && size.Y > 0f)
++        {
++            float aspect = size.X / size.Y;
++            // iPad (~1.33-1.45 aspect) gets slightly more compact controls out-of-the-box; wide iPhones (~2.16) keep full reach
++            deviceFit = aspect < 1.65f ? 0.84f : 0.96f;
++        }
++        return size.Y / 720f * Mathf.Clamp(scale * deviceFit, MinScale, MaxScale);
++    }
+ 
+     /// <summary>
+     /// How far the D-pad drawn in menus reaches from its centre, in layout units (about 12.5 mm), a
+diff --git a/Godot/src/android/AndroidTouchStick.cs b/Godot/src/android/AndroidTouchStick.cs
+index 143244fd6..8deb415d4 100644
+--- a/Godot/src/android/AndroidTouchStick.cs
++++ b/Godot/src/android/AndroidTouchStick.cs
+@@ -67,6 +67,19 @@ public partial class AndroidTouchStick : Node2D
+     /// <summary>The stick's base, its ring and the sprint ring, lit once the thumb is past it.</summary>
+     public static void DrawBase(CanvasItem on, Vector2 origin, in TouchStickLook look)
+     {
++        if (Refii.Core.Engine_Platform.IsIOS)
++        {
++            float a = look.Alpha;
++            on.DrawCircle(origin, look.Radius, new Color(0.06f, 0.08f, 0.12f, a * 0.34f));
++            on.DrawArc(origin, look.Radius - 1.5f * look.Unit, -Mathf.Pi * 0.8f, -Mathf.Pi * 0.2f, 32,
++                new Color(1f, 1f, 1f, a * 0.45f), 2f * look.Unit, true);
++            on.DrawArc(origin, look.Radius, 0f, Mathf.Tau, 64, new Color(1f, 1f, 1f, a * 0.52f), 1.8f * look.Unit, true);
++            Color sprintCol = Colors.White;
++            on.DrawArc(origin, look.Radius * AndroidTouchPad.SprintReach, 0f, Mathf.Tau, 64,
++                sprintCol with { A = a * (look.Sprinting ? 0.98f : 0.26f) }, (look.Sprinting ? 3.5f : 1.5f) * look.Unit, true);
++            return;
++        }
++
+         Color ring = Engine_UiKeyGlyphs.TrimColour with { A = look.Alpha * 0.9f };
+         on.DrawCircle(origin, look.Radius, Engine_UiKeyGlyphs.PlateColour with { A = look.Alpha * 0.55f });
+         on.DrawArc(origin, look.Radius, 0f, Mathf.Tau, 64, ring, 2.5f * look.Unit, true);
+@@ -77,6 +90,18 @@ public partial class AndroidTouchStick : Node2D
+     /// <summary>The stick's knob.</summary>
+     public static void DrawKnob(CanvasItem on, Vector2 at, in TouchStickLook look)
+     {
++        if (Refii.Core.Engine_Platform.IsIOS)
++        {
++            float a = look.Alpha;
++            float kr = look.Radius * 0.44f;
++            on.DrawCircle(at, kr, new Color(0.08f, 0.10f, 0.15f, a * 0.55f));
++            on.DrawCircle(at, kr * 0.92f, new Color(1f, 1f, 1f, a * 0.18f));
++            on.DrawArc(at, kr - 1.8f * look.Unit, -Mathf.Pi * 0.82f, -Mathf.Pi * 0.18f, 28,
++                new Color(1f, 1f, 1f, Mathf.Min(0.8f, a * 0.75f)), 2.2f * look.Unit, true);
++            on.DrawArc(at, kr, 0f, Mathf.Tau, 48, new Color(1f, 1f, 1f, Mathf.Min(1f, a * 0.85f)), 2.0f * look.Unit, true);
++            return;
++        }
++
+         on.DrawCircle(at, look.Radius * 0.45f, Engine_UiKeyGlyphs.PlateColour with { A = look.Alpha * 0.9f });
+         on.DrawArc(at, look.Radius * 0.45f, 0f, Mathf.Tau, 48, Engine_UiKeyGlyphs.TrimColour with { A = look.Alpha }, 2.5f * look.Unit, true);
+     }
+diff --git a/README.md b/README.md
+index 63aa575bb..22c735232 100644
+--- a/README.md
++++ b/README.md
+@@ -4,10 +4,10 @@
+ 
+ # Fable: Return to Albion
+ 
+-**A modern, native PC, Mac and Android remake of Fable II and Fable III**
++**A modern, native PC, Mac, Android and iOS / iPadOS remake of Fable II and Fable III**
+ 
+ [![Discord](https://img.shields.io/discord/1375490057905111151?color=7289da&label=Discord&logo=discord&logoColor=white)](https://discord.gg/8UFM6p7UdR)
+-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android%20ARM64-blue.svg)](#cross-platform-matrix)
++[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android%20%7C%20iOS%20ARM64-blue.svg)](#cross-platform-matrix)
+ [![Engine](https://img.shields.io/badge/Engine-Godot%204.7.1%20.NET-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
+ [![C++](https://img.shields.io/badge/C%2B%2B-23-00599C?logo=cplusplus&logoColor=white)](#prerequisites)
+ [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](#prerequisites)
+@@ -40,7 +40,7 @@
+ 
+ ## About the Project
+ 
+-**Fable: Return to Albion** is an ambitious, native source-level remake and static recompilation project bringing Lionhead Studios' beloved Albion chronicles—**Fable II** and **Fable III**—to modern PCs (Windows and Linux), Macs with Apple Silicon, and mobile devices (Android ARM64).
++**Fable: Return to Albion** is an ambitious, native source-level remake and static recompilation project bringing Lionhead Studios' beloved Albion chronicles—**Fable II** and **Fable III**—to modern PCs (Windows and Linux), Macs with Apple Silicon, and mobile devices (Android ARM64 and iOS / iPadOS ARM64).
+ 
+ This is **not an emulator**. The original Xbox 360 PowerPC game code is decompiled and statically recompiled into native machine instructions via the [ReXGlue](https://github.com/rexglue/rexglue-sdk) recompiler SDK. The underlying simulation—quests, character progression, AI behaviour trees, physics, and world state—executes natively at hardware speed with cycle-accurate logic. 
+ 
+@@ -104,6 +104,7 @@ flowchart LR
+   - **Local Co-op**: Simultaneous two-controller split/shared-screen gameplay.
+   - **Online Co-op**: Peer-to-peer online sessions orchestrated by the custom Rust **RexNet** networking library.
+ - 📱 **Android ARM64 Port**: Play the full experience on modern Android devices (Snapdragon 855+ / Android 12+) with customizable touch controls or Bluetooth Xbox/PlayStation controllers.
++- 📲 **iOS & iPadOS ARM64 Port (`V.0.5.0`)**: Native Metal rendering with iOS Game Mode, ASTC 4x4 texture compression, 256 MB LRU flash-offload memory management, and iOS Liquid Glass touch controls *(currently tested with Fable II — see [`Fable: Return to Albion iOS/`](Fable:%20Return%20to%20Albion%20iOS/README.md))*.
+ - 🍎 **macOS on Apple Silicon**: A native app bundle with Metal rendering, for M-series Macs on macOS 13.3 or newer.
+ - 🔄 **Built-in Updates**: The launcher keeps itself current from the project's releases on every platform, on the channel you choose (numbered betas or the nightly dev build).
+ - 🛠️ **Next-Gen Modding SDK**:
+@@ -134,6 +135,7 @@ Every platform is built by its own GitHub workflow (badges above) and published
+ | **Linux x86_64 / ARM64** | `Fable Return to Albion-linux-<arch>.zip` | Vulkan | In the launcher |
+ | **macOS (Apple Silicon)** | `Fable Return to Albion-macos-arm64.zip` | M-series Mac, macOS 13.3 or newer (Metal) | In the launcher |
+ | **Android ARM64** | `Fable Return to Albion-android-arm64.apk` | Android 12 or newer, Snapdragon 855 class or better | In the launcher; Android asks you to confirm each install |
++| **iOS / iPadOS ARM64** | `Fable_Return_To_Albion_V.0.5.0.ipa` | iOS / iPadOS 16.0 or newer, Apple Silicon (A14 / M1+), Metal *(Fable II tested)* | Sideloaded `.ipa` via AltStore / SideStore / Xcode (see [iOS Port Guide](Fable:%20Return%20to%20Albion%20iOS/README.md)) |
+ 
+ The game code is compiled on your own machine from your own game files on every platform, the phone included (see [the Android guide](docs/android.md)).
+ 
+@@ -168,6 +170,15 @@ The game code is compiled on your own machine from your own game files on every
+ > [!NOTE]
+ > Release builds are signed with the project's release key and install as `org.refii.android`. A preview build you installed by hand earlier is a separate app: move your hero across with **File → Export saves** in the old app and **Import save** in the new one.
+ 
++### iOS & iPadOS (Fable II — `V.0.5.0`)
++
++> **Testing Status**: Currently **only Fable II** has been tested and verified on iOS / iPadOS. Full documentation, build scripts, patches, and troubleshooting live in [`Fable: Return to Albion iOS/`](Fable:%20Return%20to%20Albion%20iOS/README.md).
++
++1. Build `Fable_Return_To_Albion_V.0.5.0.ipa` with `./scripts/build-ios-ipa.sh` (see [`BUILD.md`](Fable:%20Return%20to%20Albion%20iOS/BUILD.md)) or download it from Releases.
++2. Sideload the `.ipa` onto your iPhone or iPad using **AltStore**, **SideStore**, **Sideloadly**, or **Xcode**.
++3. Open **Fable: Return to Albion** once to initialize its app container, then copy your extracted **Fable II** `game/` assets and pre-compiled `librefii_generated.dylib` into `On My iPad / On My iPhone → Fable: Return to Albion → Fable2/`.
++4. Launch the game and play with the customizable **iOS Liquid Glass** touch controls or any Bluetooth controller.
++
+ ---
+ 
+ ## Building From Source (Developers)
+@@ -229,6 +240,9 @@ cmake --preset macos-arm64-debug-netplay
+ #### Android (ARM64)
+ The APK is built by `tools/android/build-apk.py`, not a CMake preset: it needs the Android SDK and NDK, .NET 9 and Godot's Android templates with this project's engine patches. See [Build the APK](docs/android.md#build-the-apk); the `android-arm64` workflow builds it the same way on GitHub.
+ 
++#### iOS & iPadOS (ARM64)
++The unsigned IPA (`Fable_Return_To_Albion_V.0.5.0.ipa`) is built on macOS via `cmake --preset ios-arm64-release` and `./scripts/build-ios-ipa.sh` using Xcode (iOS SDK), .NET 8 NativeAOT, and Godot 4.7.1 (.NET). See [`Fable: Return to Albion iOS/`](Fable:%20Return%20to%20Albion%20iOS/README.md) for full build instructions, engineering fixes, troubleshooting, and upstream sync workflow.
++
+ ### 3. Build & Package
+ 
+ ```bash
+diff --git a/generated/rexglue.cmake b/generated/rexglue.cmake
+index ed3f16c21..a7a6e323a 100644
+--- a/generated/rexglue.cmake
++++ b/generated/rexglue.cmake
+@@ -116,7 +116,7 @@ endmacro()
+ # names it.
+ # An Android build given no host generator (tools/android/build-native.py without
+ # --host-codegen) has no rexglue target: it builds only the libraries, never the module.
+-if(TARGET rex::rexglue)
++if(TARGET rex::rexglue AND NOT IOS)
+     add_custom_command(
+         OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/generated/codegen.build.stamp"
+                ${REXGLUE_ENTRYPOINT_GENERATED_SOURCES}
+diff --git a/rexglue-net/rexglue-sdk b/rexglue-net/rexglue-sdk
+--- a/rexglue-net/rexglue-sdk
++++ b/rexglue-net/rexglue-sdk
+@@ -1 +1 @@
+-Subproject commit 37599161056b1ac50542337a6ab84ede9f5d335e
++Subproject commit 37599161056b1ac50542337a6ab84ede9f5d335e-dirty
+diff --git a/rexglue-net/shadow/rexglue-sdk/src/core/memory_posix.cpp b/rexglue-net/shadow/rexglue-sdk/src/core/memory_posix.cpp
+index d587a748a..86eec4a05 100644
+--- a/rexglue-net/shadow/rexglue-sdk/src/core/memory_posix.cpp
++++ b/rexglue-net/shadow/rexglue-sdk/src/core/memory_posix.cpp
+@@ -23,8 +23,13 @@
+ #include <fcntl.h>
+ 
+ #if REX_PLATFORM_MAC
++#include <TargetConditionals.h>
+ #include <mach/mach.h>
++#if TARGET_OS_IPHONE
++#include <mach/vm_map.h>
++#else
+ #include <mach/mach_vm.h>
++#endif
+ #include <mach/vm_region.h>
+ #endif  // REX_PLATFORM_MAC
+ 
+@@ -498,6 +503,26 @@ bool Protect(void* base_address, size_t length, PageAccess access, PageAccess* o
+ 
+ bool QueryProtect(void* base_address, size_t& length, PageAccess& access_out) {
+ #if REX_PLATFORM_MAC
++#if TARGET_OS_IPHONE
++  vm_address_t address = reinterpret_cast<vm_address_t>(base_address);
++  vm_size_t region_size = 0;
++  vm_region_basic_info_data_64_t info;
++  mach_msg_type_number_t info_count = VM_REGION_BASIC_INFO_COUNT_64;
++  mach_port_t object_name;
++
++  kern_return_t kr =
++      vm_region_64(mach_task_self(), &address, &region_size, VM_REGION_BASIC_INFO_64,
++                   reinterpret_cast<vm_region_info_t>(&info), &info_count, &object_name);
++  if (kr != KERN_SUCCESS) {
++    return false;
++  }
++  if (address > reinterpret_cast<vm_address_t>(base_address)) {
++    return false;
++  }
++
++  length = static_cast<size_t>((address + region_size) -
++                               reinterpret_cast<vm_address_t>(base_address));
++#else
+   mach_vm_address_t address = reinterpret_cast<mach_vm_address_t>(base_address);
+   mach_vm_size_t region_size = 0;
+   vm_region_basic_info_data_64_t info;
+@@ -516,6 +541,7 @@ bool QueryProtect(void* base_address, size_t& length, PageAccess& access_out) {
+ 
+   length = static_cast<size_t>((address + region_size) -
+                                reinterpret_cast<mach_vm_address_t>(base_address));
++#endif
+ 
+   if ((info.protection & (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)) ==
+       (VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE)) {
+@@ -609,6 +635,24 @@ FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, siz
+       assert_always();
+       return kFileMappingHandleInvalid;
+   }
++#if defined(__APPLE__) && TARGET_OS_IPHONE
++  const char* tmpdir = std::getenv("TMPDIR");
++  std::string tmpl = (tmpdir && *tmpdir) ? std::string(tmpdir) : std::string("/tmp");
++  if (!tmpl.empty() && tmpl.back() != '/') tmpl.push_back('/');
++  tmpl += "rex_mem_XXXXXX";
++  std::vector<char> buf(tmpl.begin(), tmpl.end());
++  buf.push_back('\0');
++  int ret = mkstemp(buf.data());
++  if (ret < 0) {
++    return kFileMappingHandleInvalid;
++  }
++  unlink(buf.data());
++  if (rex_ftruncate64(ret, static_cast<off_t>(length)) != 0) {
++    close(ret);
++    return kFileMappingHandleInvalid;
++  }
++  return static_cast<FileMappingHandle>(ret);
++#else
+   oflag |= O_CREAT;
+   auto full_path = MakeShmName(path);
+   int ret = shm_open(full_path.c_str(), oflag, 0777);
+@@ -622,6 +666,7 @@ FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, siz
+   }
+   return static_cast<FileMappingHandle>(ret);
+ #endif
++#endif
+ }
+ 
+ void CloseFileMappingHandle(FileMappingHandle handle, const std::filesystem::path& path) {
+diff --git a/src/payload/src/core/rex_bridge_payload.cpp b/src/payload/src/core/rex_bridge_payload.cpp
+index af01ff16d..87bc74ddd 100644
+--- a/src/payload/src/core/rex_bridge_payload.cpp
++++ b/src/payload/src/core/rex_bridge_payload.cpp
+@@ -155,8 +155,8 @@ std::shared_ptr<spdlog::logger> GetLogger() {
+ 
+ namespace rex::thread {
+ global_recursive_mutex& global_critical_region::mutex() {
+-  static global_recursive_mutex region;
+-  return region;
++  static auto* region = new std::recursive_mutex();
++  return *reinterpret_cast<global_recursive_mutex*>(region);
+ }
+ }  // namespace rex::thread
+ 
+diff --git a/src/runtime/src/core/guest_step_sampler.cpp b/src/runtime/src/core/guest_step_sampler.cpp
+index 6554f9512..c267a7aee 100644
+--- a/src/runtime/src/core/guest_step_sampler.cpp
++++ b/src/runtime/src/core/guest_step_sampler.cpp
+@@ -38,7 +38,22 @@
+ #include <windows.h>
+ #elif defined(__APPLE__)
+ #include <mach/mach.h>
++#include <TargetConditionals.h>
++#if TARGET_OS_IPHONE
++#include <mach/vm_map.h>
++static inline kern_return_t mach_vm_read_overwrite(vm_map_t target_task, mach_vm_address_t address,
++                                                   mach_vm_size_t size, mach_vm_address_t data,
++                                                   mach_vm_size_t* outsize) {
++  vm_size_t tmp_out = 0;
++  kern_return_t kr = vm_read_overwrite(target_task, static_cast<vm_address_t>(address),
++                                       static_cast<vm_size_t>(size), static_cast<vm_address_t>(data),
++                                       &tmp_out);
++  if (outsize) *outsize = tmp_out;
++  return kr;
++}
++#else
+ #include <mach/mach_vm.h>
++#endif
+ #else
+ #include <sys/uio.h>
+ #include <unistd.h>

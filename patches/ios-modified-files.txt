@@ -1,0 +1,52 @@
+ M Fable2/src/vfs/src/core/internal_state_guest.cpp
+ M Godot/assets/launcher/fable.png
+ M Godot/export_presets.cfg
+ M Godot/project.godot
+ M Godot/refii-launcher.csproj
+ M Godot/src/Engine/audio/Engine_AudioOutput.cs
+ M Godot/src/Engine/core/Engine_AppRoot.cs
+ M Godot/src/Engine/core/Engine_MemoryTier.cs
+ M Godot/src/Engine/core/Engine_NativeLibraries.cs
+ M Godot/src/Engine/core/Engine_Platform.cs
+ M Godot/src/Engine/tex/Engine_TexLibrary.cs
+ M Godot/src/Engine/tex/Engine_TexSettings.cs
+ M Godot/src/Engine/tex/Engine_TexturePrepare.cs
+ M Godot/src/Engine/tex/Engine_TextureUpload.cs
+ M Godot/src/Titles/Fable2/android/AndroidTouchControls.cs
+ M Godot/src/android/AndroidTouchCustomLayout.cs
+ M Godot/src/android/AndroidTouchEditor.cs
+ M Godot/src/android/AndroidTouchEditorSurface.cs
+ M Godot/src/android/AndroidTouchLayout.cs
+ M Godot/src/android/AndroidTouchStick.cs
+ M README.md
+ M generated/rexglue.cmake
+ m rexglue-net/rexglue-sdk
+ M rexglue-net/shadow/rexglue-sdk/src/core/memory_posix.cpp
+ M src/payload/src/core/rex_bridge_payload.cpp
+ M src/runtime/src/core/guest_step_sampler.cpp
+?? .DS_Store
+?? .agent/.DS_Store
+?? Fable2/.DS_Store
+?? Fable2/versions/Fable2TU1/generated/
+?? Fable3/.DS_Store
+?? "Fable: Return to Albion iOS/"
+?? Godot/.DS_Store
+?? Godot/addons/.DS_Store
+?? Godot/assets/.DS_Store
+?? Godot/refii/.DS_Store
+?? Godot/src/.DS_Store
+?? Godot/src/ios/
+?? fable.png
+?? packaging/.DS_Store
+?? patches/
+?? rexglue-net/.DS_Store
+?? rexglue-net/shadow/rexglue-sdk/src/core/mutex.cpp
+?? scripts/
+?? src/.DS_Store
+?? src/shader/.DS_Store
+?? src/shader/thirdparty/.DS_Store
+?? src/shader/thirdparty/XenosRecomp/.DS_Store
+?? src/thirdparty/.DS_Store
+?? tools/.DS_Store
+?? tools/android/.DS_Store
+?? tools/refii_mcp/.DS_Store
