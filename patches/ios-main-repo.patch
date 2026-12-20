@@ -30,6 +30,9 @@ index a7891e6a9..14ecee2df 100644
 diff --git a/Godot/assets/launcher/fable.png b/Godot/assets/launcher/fable.png
 index d1607b4b2..3ba25a5ff 100644
 Binary files a/Godot/assets/launcher/fable.png and b/Godot/assets/launcher/fable.png differ
+diff --git a/Godot/assets/ui/preparation_seal.png b/Godot/assets/ui/preparation_seal.png
+index 4dec461ac..e7b1c0792 100644
+Binary files a/Godot/assets/ui/preparation_seal.png and b/Godot/assets/ui/preparation_seal.png differ
 diff --git a/Godot/export_presets.cfg b/Godot/export_presets.cfg
 index 7c293fcd0..e0f8f3dde 100644
 --- a/Godot/export_presets.cfg
@@ -94,14 +97,14 @@ index 7c293fcd0..e0f8f3dde 100644
 +dotnet/include_debug_symbols=true
 +dotnet/embed_build_outputs=true
 diff --git a/Godot/project.godot b/Godot/project.godot
-index c965e4645..89f6e0cfd 100644
+index c965e4645..83eddaf9c 100644
 --- a/Godot/project.godot
 +++ b/Godot/project.godot
 @@ -18,6 +18,7 @@ config/name="Fable: Return to Albion"
  config/description="Unified launcher and engine for Fable: Return to Albion (Fable 2 & Fable 3)."
  run/main_scene="res://main.tscn"
  run/main_scene.android="res://src/android/AndroidGame.tscn"
-+run/main_scene.ios="res://src/ios/iOSGame.tscn"
++run/main_scene.ios="res://main.tscn"
  config/use_custom_user_dir=true
  config/custom_user_dir_name="Fable Return to Albion"
  config/project_settings_override="user://renderer.cfg"
@@ -113,7 +116,7 @@ index c965e4645..89f6e0cfd 100644
  window/size/viewport_width=1440
  window/size/viewport_height=840
  window/size/viewport_width.android=1560
-@@ -72,6 +74,8 @@ banks/game_data_root="res://../out/build/linux-amd64-debug/bin/assets/game/data"
+@@ -72,15 +74,19 @@ banks/game_data_root="res://../out/build/linux-amd64-debug/bin/assets/game/data"
  
  textures/vram_compression/import_etc2_astc=true
  renderer/rendering_method.android="forward_plus"
@@ -122,6 +125,17 @@ index c965e4645..89f6e0cfd 100644
  rendering_device/driver.android="vulkan"
  rendering_device/staging_buffer/block_size_kb=1024
  rendering_device/pipeline_cache/save_chunk_size_mb.android=0.25
++rendering_device/pipeline_cache/save_chunk_size_mb.ios=0.25
+ rendering_device/staging_buffer/max_size_mb=64
+ rendering_device/staging_buffer/texture_upload_region_size_px=128
+ rendering_device/d3d12/max_resource_descriptors=1000000
+ rendering_device/d3d12/max_sampler_descriptors=2048
+ rendering_device/driver.windows="d3d12"
+ lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
++lights_and_shadows/directional_shadow/soft_shadow_filter_quality.ios=1
+ shader_compiler/shader_cache/strip_debug=true
+ viewport/hdr_2d=true
+ limits/global_shader_variables/buffer_size=262144
 diff --git a/Godot/refii-launcher.csproj b/Godot/refii-launcher.csproj
 index 22d76db42..d01a2a622 100644
 --- a/Godot/refii-launcher.csproj
@@ -886,8 +900,196 @@ index 143244fd6..8deb415d4 100644
          on.DrawCircle(at, look.Radius * 0.45f, Engine_UiKeyGlyphs.PlateColour with { A = look.Alpha * 0.9f });
          on.DrawArc(at, look.Radius * 0.45f, 0f, Mathf.Tau, 48, Engine_UiKeyGlyphs.TrimColour with { A = look.Alpha }, 2.5f * look.Unit, true);
      }
+diff --git a/Godot/src/launcher/LauncherApp.cs b/Godot/src/launcher/LauncherApp.cs
+index 0447ef003..06f5b5eb5 100644
+--- a/Godot/src/launcher/LauncherApp.cs
++++ b/Godot/src/launcher/LauncherApp.cs
+@@ -2395,6 +2395,22 @@ public partial class LauncherApp : Control
+ 	{
+ 		_settingsPanel.SaveIfDirty();
+ 
++		if (Refii.Core.Engine_Platform.IsIOS)
++		{
++			string userDir = OS.GetUserDataDir();
++			bool hasGame = System.IO.File.Exists(System.IO.Path.Combine(userDir, "Fable2", "game", "default.xex"))
++				|| System.IO.File.Exists(System.IO.Path.Combine(userDir, "assets", "Fable2", "game", "default.xex"))
++				|| Installer.AssetsExist(title);
++			if (!hasGame)
++			{
++				StartInstallFlow(title);
++				return;
++			}
++			Refii.Core.Engine_Title.Active = title;
++			GetTree().ChangeSceneToFile("res://src/ios/iOSGame.tscn");
++			return;
++		}
++
+ 		if (!Installer.AssetsExist(title))
+ 		{
+ 			StartInstallFlow(title);
+@@ -2632,10 +2648,13 @@ public partial class LauncherApp : Control
+ 			steps.Add(new(Install.InstallPipeline.StepKind.Dlc, DlcPaths: dlcPaths));
+ 		}
+ 
+-		steps.Add(new(Install.InstallPipeline.StepKind.GameCode));
+-		if (classicShaders)
++		if (!Refii.Core.Engine_Platform.IsIOS)
+ 		{
+-			steps.Add(new(Install.InstallPipeline.StepKind.ClassicShaders));
++			steps.Add(new(Install.InstallPipeline.StepKind.GameCode));
++			if (classicShaders)
++			{
++				steps.Add(new(Install.InstallPipeline.StepKind.ClassicShaders));
++			}
+ 		}
+ 		StartSteps(title, steps);
+ 	}
+@@ -2643,7 +2662,7 @@ public partial class LauncherApp : Control
+ 	/// <summary>Runs the game code build on its own, from a dock card or the Install tab.</summary>
+ 	private void StartGameCodeBuild(Refii.Core.Engine_Title title)
+ 	{
+-		if (_pipeline.Running || _launch.GameIsRunning)
++		if (Refii.Core.Engine_Platform.IsIOS || _pipeline.Running || _launch.GameIsRunning)
+ 		{
+ 			return;
+ 		}
+diff --git a/Godot/src/launcher/core/Installer.cs b/Godot/src/launcher/core/Installer.cs
+index 47bf67430..d3c6f7584 100644
+--- a/Godot/src/launcher/core/Installer.cs
++++ b/Godot/src/launcher/core/Installer.cs
+@@ -626,8 +626,17 @@ public static class Installer
+     }
+ 
+     /// <summary>True when <paramref name="title"/>'s game data is installed.</summary>
+-    public static bool AssetsExist(Refii.Core.Engine_Title title) =>
+-        ResolveGameDataDirectory(title).Length > 0;
++    public static bool AssetsExist(Refii.Core.Engine_Title title)
++    {
++        if (Refii.Core.Engine_Platform.IsIOS && title == Refii.Core.Engine_Title.Fable2)
++        {
++            string u = Godot.OS.GetUserDataDir();
++            if (File.Exists(Path.Combine(u, "Fable2", "game", "default.xex")) ||
++                File.Exists(Path.Combine(u, "assets", "Fable2", "game", "default.xex")))
++                return true;
++        }
++        return ResolveGameDataDirectory(title).Length > 0;
++    }
+ 
+     public static bool AssetsExist() => AssetsExist(Refii.Core.Engine_Title.Active);
+ 
+@@ -647,6 +656,7 @@ public static class Installer
+     /// <see cref="TitleRuntimeExists()"/>.
+     /// </remarks>
+     public static bool InstalledBuildExists() =>
++        Refii.Core.Engine_Platform.IsIOS ||
+         File.Exists(Path.Combine(
+             Refii.Core.Engine_AppRoot.BinDirectory,
+             Refii.Core.Engine_NativeLibraries.FileNameFor("refii_core"))) ||
+@@ -657,6 +667,7 @@ public static class Installer
+     /// <c>bin/&lt;Folder&gt;/</c>. False for a title whose runtime is not built yet.
+     /// </summary>
+     public static bool TitleRuntimeExists(Refii.Core.Engine_Title title) =>
++        (Refii.Core.Engine_Platform.IsIOS && title == Refii.Core.Engine_Title.Fable2) ||
+         File.Exists(Path.Combine(
+             title.BinDirectory,
+             Refii.Core.Engine_NativeLibraries.FileNameFor("refii_hostbridge")));
+diff --git a/Godot/src/launcher/native/NativeFilePicker.cs b/Godot/src/launcher/native/NativeFilePicker.cs
+index 11d51a3c6..dd2a3f89d 100644
+--- a/Godot/src/launcher/native/NativeFilePicker.cs
++++ b/Godot/src/launcher/native/NativeFilePicker.cs
+@@ -223,6 +223,62 @@ public static class NativeFilePicker
+ 			onCanceled);
+ 	}
+ 
++	private static void ShowViaGodotFileDialog(
++		string title,
++		string[] godotFilters,
++		string initialDir,
++		string iniKey,
++		bool directoryMode,
++		Action<string> onSelected,
++		Action? onCanceled)
++	{
++		if (Engine.GetMainLoop() is not SceneTree tree || tree.Root is null)
++		{
++			ReleaseSingleFlight();
++			onCanceled?.Invoke();
++			return;
++		}
++
++		var dialog = new FileDialog
++		{
++			UseNativeDialog = false,
++			Title = title,
++			Access = FileDialog.AccessEnum.Userdata,
++			FileMode = directoryMode ? FileDialog.FileModeEnum.OpenDir : FileDialog.FileModeEnum.OpenFile,
++			CurrentDir = "user://",
++		};
++
++		if (!directoryMode && godotFilters.Length > 0)
++		{
++			dialog.Filters = godotFilters;
++		}
++
++		bool completed = false;
++		void Finish(string? selectedPath)
++		{
++			if (completed) return;
++			completed = true;
++			ReleaseSingleFlight();
++			dialog.QueueFree();
++			if (!string.IsNullOrWhiteSpace(selectedPath))
++			{
++				PersistRememberedDirectory(iniKey, selectedPath, directoryMode);
++				onSelected(selectedPath);
++			}
++			else
++			{
++				onCanceled?.Invoke();
++			}
++		}
++
++		dialog.FileSelected += path => Finish(path);
++		dialog.DirSelected += path => Finish(path);
++		dialog.Canceled += () => Finish(null);
++
++		tree.Root.AddChild(dialog);
++		dialog.PopupCenteredRatio(0.85f);
++	}
++
+ 	private static void ShowViaDisplayServer(
+ 		string title,
+ 		string[] godotFilters,
+@@ -232,6 +288,11 @@ public static class NativeFilePicker
+ 		Action<string> onSelected,
+ 		Action? onCanceled)
+ 	{
++		if (Refii.Core.Engine_Platform.IsIOS)
++		{
++			ShowViaGodotFileDialog(title, godotFilters, initialDir, iniKey, directoryMode, onSelected, onCanceled);
++			return;
++		}
+ 		DisplayServer.FileDialogMode mode = directoryMode
+ 			? DisplayServer.FileDialogMode.OpenDir
+ 			: DisplayServer.FileDialogMode.OpenFile;
+diff --git a/Godot/src/launcher/recompile/GameCodeBuild.cs b/Godot/src/launcher/recompile/GameCodeBuild.cs
+index 7faa21393..2554f2a4d 100644
+--- a/Godot/src/launcher/recompile/GameCodeBuild.cs
++++ b/Godot/src/launcher/recompile/GameCodeBuild.cs
+@@ -409,6 +409,11 @@ public static class GameCodeBuild
+ 	/// </remarks>
+ 	public static bool NeedsBuild(Refii.Core.Engine_Title title, out string reason)
+ 	{
++		if (Refii.Core.Engine_Platform.IsIOS && title == Refii.Core.Engine_Title.Fable2)
++		{
++			reason = string.Empty;
++			return false;
++		}
+ 		string modulePath = GetModulePath(title);
+ 		if (!File.Exists(modulePath))
+ 		{
 diff --git a/README.md b/README.md
-index 63aa575bb..22c735232 100644
+index 63aa575bb..1b0899cf9 100644
 --- a/README.md
 +++ b/README.md
 @@ -4,10 +4,10 @@
@@ -954,6 +1156,32 @@ index 63aa575bb..22c735232 100644
  ### 3. Build & Package
  
  ```bash
+@@ -302,6 +316,25 @@ Join our community on [Discord](https://discord.gg/zVVtGbEsCR) to discuss develo
+ 
+ ---
+ 
++## iOS Port Credits & Acknowledgments
++
++A massive thank you to the entire **Fable: Return to Albion (`Fable2Recomp`)** team and the **ReXGlue** developers for their phenomenal engineering work on this project.
++
++From reverse-engineering the original Xbox 360 PowerPC binaries and building the static recompilation pipeline, to recreating Albion's lighting, audio, physics, and UI from the ground up inside Godot 4.7.1 — **they have done a truly fantastic job, and this iOS & iPadOS port would simply not exist without their dedication and foundation**.
++
++- **Original Upstream Repository**: [https://github.comFable2Recomp/Fable-Return-to-Albion](https://github.comFable2Recomp/Fable-Return-to-Albion)
++- **ReXGlue Recompiler SDK**: [https://github.comrexglue/rexglue-sdk](https://github.comrexglue/rexglue-sdk)
++
++---
++
++## Support the iOS Port
++
++Maintaining the **iOS & iPadOS (`V.0.5.0`)** port, testing on Apple Silicon devices, and keeping up with upstream updates is supported on Ko-fi:
++
++- **Ko-fi**: [https://www.ko-fi.com/wahadinho](https://www.ko-fi.com/wahadinho)
++
++---
++
+ ## Licensing
+ 
+ - **Refii Engine & Launcher**: Licensed under the [MIT License](LICENSE).
 diff --git a/generated/rexglue.cmake b/generated/rexglue.cmake
 index ed3f16c21..a7a6e323a 100644
 --- a/generated/rexglue.cmake

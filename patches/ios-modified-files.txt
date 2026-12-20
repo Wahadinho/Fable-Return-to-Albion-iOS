@@ -1,5 +1,6 @@
  M Fable2/src/vfs/src/core/internal_state_guest.cpp
  M Godot/assets/launcher/fable.png
+ M Godot/assets/ui/preparation_seal.png
  M Godot/export_presets.cfg
  M Godot/project.godot
  M Godot/refii-launcher.csproj
@@ -18,6 +19,10 @@
  M Godot/src/android/AndroidTouchEditorSurface.cs
  M Godot/src/android/AndroidTouchLayout.cs
  M Godot/src/android/AndroidTouchStick.cs
+ M Godot/src/launcher/LauncherApp.cs
+ M Godot/src/launcher/core/Installer.cs
+ M Godot/src/launcher/native/NativeFilePicker.cs
+ M Godot/src/launcher/recompile/GameCodeBuild.cs
  M README.md
  M generated/rexglue.cmake
  m rexglue-net/rexglue-sdk
@@ -29,7 +34,6 @@
 ?? Fable2/.DS_Store
 ?? Fable2/versions/Fable2TU1/generated/
 ?? Fable3/.DS_Store
-?? "Fable: Return to Albion iOS/"
 ?? Godot/.DS_Store
 ?? Godot/addons/.DS_Store
 ?? Godot/assets/.DS_Store
