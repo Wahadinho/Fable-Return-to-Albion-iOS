@@ -41,8 +41,8 @@ This is **not an emulator** and requires **zero JIT**. The Xbox 360 PowerPC game
 > **This repository and its `.ipa` releases contain and distribute zero game assets or proprietary code.** Players must provide their own legitimately acquired copy of Fable II (with Title Update applied) and pre-compiled game payload.
 
 > [!NOTE]
-> **Testing Scope (`V.0.5.0`)**:
-> Currently **only Fable II** has been tested and verified on iOS / iPadOS (tested on iPadOS / Apple A16 Bionic at locked **60 FPS**). Fable III is present in the upstream multi-title codebase, but has not yet been tested on iOS or iPadOS devices.
+> **Testing Scope (`V.0.5.0` — Early Testing Build)**:
+> **Only Fable II has been tested on iOS & iPadOS so far** (tested on iPad with Apple A16 Bionic at locked **60 FPS**). Fable III is present in the upstream multi-title codebase, but has **not** been tested yet on iOS or iPadOS.
 
 ---
 
@@ -152,11 +152,16 @@ For manual steps and prerequisites, see [`BUILD.md`](BUILD.md). For keeping up w
 
 ---
 
-## Credits & Acknowledgments
+## Credits & Massive Thank You
 
-A massive thank you to the entire **Fable: Return to Albion (`Fable2Recomp`)** team and the **ReXGlue** developers for their phenomenal engineering work on this project.
+> [!TIP]
+> **This iOS & iPadOS port would not exist without the extraordinary work of the original [Fable: Return to Albion (`Fable2Recomp`)](https://github.com/Fable2Recomp/Fable-Return-to-Albion) team!**
 
-From reverse-engineering the original Xbox 360 PowerPC binaries and building the static recompilation pipeline, to recreating Albion's lighting, audio, physics, and UI from the ground up inside Godot 4.7.1 — **they have done a truly fantastic job, and this iOS & iPadOS port would simply not exist without their dedication and foundation**.
+A **huge, heartfelt thank you** goes out to every single developer and contributor behind **Fable: Return to Albion**, **ReXGlue**, and **RexNet (Rust)**.
+
+What they achieved is nothing short of remarkable — reverse-engineering the original Xbox 360 PowerPC binaries, building a native static recompilation pipeline, writing the Rust-based **RexNet** networking engine, and recreating Albion's rendering, lighting, audio, physics, and UI from scratch in **Godot 4.7.1 (.NET)**. All the heavy lifting, architecture, and vision belong to them. This repository simply brings their phenomenal work to iPhone and iPad.
+
+Please go star, follow, and support the original upstream projects:
 
 - **Original Upstream Repository**: [https://github.com/Fable2Recomp/Fable-Return-to-Albion](https://github.com/Fable2Recomp/Fable-Return-to-Albion)
 - **ReXGlue Recompiler SDK**: [https://github.com/rexglue/rexglue-sdk](https://github.com/rexglue/rexglue-sdk)
